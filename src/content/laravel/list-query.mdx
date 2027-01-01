@@ -1,0 +1,82 @@
+export const card = {
+	title: "Pencarian dan pagination",
+	summary: "Daftar dengan pencarian, filter, urutan, dan halaman. Filternya bisa dipakai ulang di PDF dan Excel.",
+	group: "Fitur",
+	keywords: ["pencarian", "search", "cari", "filter", "sort", "urutkan", "pagination", "halaman", "tabel", "daftar"],
+	tested: "Laravel 13.50, PHP 8.5",
+	docs: "https://laravel.com/docs/13.x/pagination",
+};
+
+## Filter di model
+
+```php title="app/Models/Product.php"
+use Illuminate\Database\Eloquent\Builder;
+
+public function scopeFilter(Builder $query, array $filters): void
+{
+    $query
+        ->when($filters['search'] ?? null, fn ($query, $search) => $query->where(
+            fn ($query) => $query
+                ->where('name', 'like', "%{$search}%")
+                ->orWhereHas('category', fn ($query) => $query->where('name', 'like', "%{$search}%"))
+        ))
+        ->when($filters['category_id'] ?? null, fn ($query, $id) => $query->where('category_id', $id));
+}
+```
+
+## Controller
+
+```php title="app/Http/Controllers/ProductController.php"
+public function index(Request $request)
+{
+    $sort = in_array($request->sort, ['name', 'price', 'stock'], true) ? $request->sort : 'created_at';
+    $direction = $request->direction === 'asc' ? 'asc' : 'desc';
+
+    $products = Product::with('category')
+        ->filter($request->only(['search', 'category_id']))
+        ->orderBy($sort, $direction)
+        ->orderBy('id') // supaya urutannya tetap kalau nilainya sama
+        ->paginate(10)
+        ->withQueryString(); // filter ikut terbawa ke halaman berikutnya
+
+    return view('products.index', ['products' => $products, 'categories' => Category::orderBy('name')->get()]);
+}
+```
+
+## Tampilan
+
+```blade title="Form pencarian" from="resources/views/products/index.blade.php"
+<form method="GET">
+    <input type="search" name="search" value="{{ request('search') }}" placeholder="Cari produk" aria-label="Cari produk">
+    <select name="category_id" aria-label="Kategori">
+        <option value="">Semua kategori</option>
+        @foreach ($categories as $category)
+            <option value="{{ $category->id }}" @selected(request('category_id') == $category->id)>{{ $category->name }}</option>
+        @endforeach
+    </select>
+    <button>Cari</button>
+</form>
+```
+
+```blade title="Judul kolom yang bisa diurutkan" from="resources/views/products/index.blade.php"
+<th><a href="{{ request()->fullUrlWithQuery(['sort' => 'price', 'direction' => request('direction') === 'asc' ? 'desc' : 'asc']) }}">Harga</a></th>
+```
+
+```blade title="Baris, nomor urut, dan tombol halaman" from="resources/views/products/index.blade.php"
+@forelse ($products as $product)
+    <tr>
+        <td>{{ $products->firstItem() + $loop->index }}</td>
+        <td>{{ $product->name }}</td>
+    </tr>
+@empty
+    <tr><td colspan="6">Produk tidak ditemukan.</td></tr>
+@endforelse
+
+{{ $products->links() }}
+```
+
+## Ingat
+
+- `orWhere` harus dibungkus `where(fn ...)`. Tanpa itu, filter kategori bisa terlewati oleh hasil pencarian.
+- Nama kolom untuk `orderBy` jangan langsung dari URL. Cocokkan dengan daftar yang diizinkan.
+- Tombol halaman berantakan karena gaya bawaannya Tailwind. Untuk Bootstrap, panggil `Paginator::useBootstrapFive()` di `AppServiceProvider::boot()`.

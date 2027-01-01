@@ -1,0 +1,127 @@
+export const card = {
+	title: "Migration dan seeder",
+	summary: "Membuat dan mengubah tabel lewat kode, lalu mengisinya dengan data awal atau data contoh.",
+	group: "Database",
+	keywords: ["migration", "migrasi", "tabel", "kolom", "foreign key", "seeder", "factory", "data awal", "data dummy", "rollback"],
+	tested: "Laravel 13.50, PHP 8.5",
+	docs: "https://laravel.com/docs/13.x/migrations",
+};
+
+## Jalankan
+
+```bash
+php artisan migrate
+php artisan migrate:status
+php artisan migrate:rollback --step=1
+
+# HAPUS SEMUA TABEL lalu ulang dari awal, hanya untuk lokal
+php artisan migrate:fresh --seed
+```
+
+## Buat tabel
+
+```bash
+php artisan make:migration create_orders_table
+```
+
+```php title="database/migrations/..._create_orders_table.php" from="database/migrations/2027_01_01_072614_create_orders_table.php"
+Schema::create('orders', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+    $table->string('number', 20)->unique();
+    $table->string('status')->default('pending')->index();
+    $table->decimal('total', 12, 2);
+    $table->unsignedInteger('quantity');
+    $table->boolean('is_paid')->default(false);
+    $table->date('ordered_on');
+    $table->dateTime('paid_at')->nullable();
+    $table->text('notes')->nullable();
+    $table->json('address')->nullable();
+    $table->timestamps(); // created_at dan updated_at
+    $table->softDeletes(); // deleted_at
+});
+```
+
+## Tambah dan ubah kolom
+
+```bash
+php artisan make:migration add_role_to_users_table
+php artisan make:migration change_columns_in_orders_table
+```
+
+```php title="Tambah, dan lawannya di down()" from="database/migrations/2027_01_01_072616_add_role_to_users_table.php"
+Schema::table('users', function (Blueprint $table) {
+    $table->string('role')->default('staff')->after('email');
+});
+
+Schema::table('users', function (Blueprint $table) {
+    $table->dropColumn('role');
+});
+```
+
+```php title="Ubah tipe, ganti nama, hapus" from="database/migrations/2027_01_01_072617_change_columns_in_orders_table.php"
+Schema::table('orders', function (Blueprint $table) {
+    $table->string('status', 30)->default('draft')->change();
+    $table->renameColumn('notes', 'note');
+    $table->dropColumn('address');
+});
+```
+
+## Data awal: seeder
+
+```bash
+php artisan make:seeder CategorySeeder
+php artisan db:seed
+php artisan db:seed --class=CategorySeeder
+```
+
+```php title="database/seeders/CategorySeeder.php"
+public function run(): void
+{
+    foreach (['Makanan', 'Minuman', 'Camilan'] as $name) {
+        Category::firstOrCreate(['name' => $name]); // aman dijalankan berulang
+    }
+}
+```
+
+```php title="database/seeders/DatabaseSeeder.php"
+public function run(): void
+{
+    $this->call([
+        UserSeeder::class,
+        CategorySeeder::class,
+        ProductSeeder::class,
+    ]);
+}
+```
+
+## Data contoh: factory
+
+```bash
+php artisan make:factory ProductFactory
+```
+
+```php title="database/factories/ProductFactory.php"
+public function definition(): array
+{
+    return [
+        'category_id' => Category::factory(),
+        'name' => fake()->words(2, true),
+        'price' => fake()->numberBetween(5, 500) * 1000,
+        'stock' => fake()->numberBetween(0, 100),
+    ];
+}
+```
+
+```php title="Pakai di seeder atau tes" from="tests/Feature/MigrationSeederTest.php"
+Product::factory()->create();
+Product::factory(10)->create();
+Product::factory()->create(['stock' => 0]);
+Category::factory()->has(Product::factory(3))->create(); // 1 kategori dengan 3 produk
+```
+
+## Ingat
+
+- Migration yang sudah jalan di server jangan diedit. Buat migration baru.
+- Sejak Laravel 11, `change()` menimpa semuanya. Tulis ulang `default` dan `nullable` yang masih dipakai, kalau tidak akan hilang.
+- Tabel induk harus dibuat lebih dulu. Urutannya dari tanggal di nama file.

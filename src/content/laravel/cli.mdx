@@ -1,0 +1,83 @@
+export const card = {
+	title: "Perintah artisan",
+	summary: "Dari membuat project sampai melihat isi database, yang sering dipakai saja.",
+	group: "Dasar",
+	keywords: ["cli", "artisan", "perintah", "command", "install", "buat project", "serve", "tinker", "cache", "env"],
+	tested: "Laravel 13.50, PHP 8.5",
+	docs: "https://laravel.com/docs/13.x/artisan",
+};
+
+## Buat dan jalankan project
+
+```bash
+composer create-project laravel/laravel nama-project
+cd nama-project
+php artisan serve
+```
+
+```ini title=".env untuk MySQL"
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=nama_database
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+Project hasil clone, belum punya `vendor` dan `.env`:
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+php artisan storage:link
+```
+
+## Buat file
+
+```bash
+# model + migration + factory + seeder + resource controller
+php artisan make:model Product -mfsc --resource
+
+php artisan make:controller ProductController --resource
+php artisan make:request ProductRequest
+php artisan make:migration create_products_table
+php artisan make:seeder ProductSeeder
+php artisan make:middleware EnsureRole
+php artisan make:component Alert
+php artisan make:test ProductTest
+```
+
+## Cek
+
+```bash
+php artisan route:list --path=products
+php artisan db:show
+php artisan db:table products
+php artisan model:show Product
+php artisan about
+php artisan test --filter=ProductTest
+```
+
+```bash
+# coba kode langsung, tanpa membuat halaman
+php artisan tinker
+php artisan tinker --execute 'echo App\Models\Product::count();'
+```
+
+## Cache
+
+```bash
+# perubahan .env, route, atau view tidak terbaca
+php artisan optimize:clear
+
+# di server, setelah setiap rilis
+php artisan optimize
+```
+
+## Ingat
+
+- Perintah lengkapnya: `php artisan list`. Pilihan satu perintah: `php artisan make:model --help`.
+- Setelah `php artisan optimize`, `env()` di luar folder `config` menghasilkan `null`. Di kode, pakai `config('app.name')`.
+- Port 8000 sudah dipakai: `php artisan serve --port=8001`.

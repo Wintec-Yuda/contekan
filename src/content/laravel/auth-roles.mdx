@@ -1,0 +1,121 @@
+export const card = {
+	title: "Login dan role",
+	summary: "Login dengan email dan password, lalu batasi halaman untuk role tertentu.",
+	group: "Fitur",
+	keywords: ["login", "logout", "masuk", "keluar", "auth", "role", "hak akses", "middleware", "admin", "session"],
+	tested: "Laravel 13.50, PHP 8.5",
+	docs: "https://laravel.com/docs/13.x/authentication#authenticating-users",
+};
+
+## Kolom role
+
+```bash
+php artisan make:migration add_role_to_users_table
+```
+
+```php title="database/migrations/..._add_role_to_users_table.php" from="database/migrations/2027_01_01_072616_add_role_to_users_table.php"
+$table->string('role')->default('staff')->after('email');
+```
+
+## Login dan logout
+
+```php title="app/Http/Controllers/LoginController.php"
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+
+public function create()
+{
+    return view('auth.login');
+}
+
+public function store(Request $request)
+{
+    $credentials = $request->validate([
+        'email' => ['required', 'email'],
+        'password' => ['required'],
+    ]);
+
+    if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        throw ValidationException::withMessages(['email' => 'Email atau password salah.']);
+    }
+
+    $request->session()->regenerate();
+
+    return redirect()->intended(route('dashboard')); // kembali ke halaman yang tadi dibuka
+}
+
+public function destroy(Request $request)
+{
+    Auth::logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+
+    return redirect()->route('login');
+}
+```
+
+## Middleware role
+
+```bash
+php artisan make:middleware EnsureRole
+```
+
+```php title="app/Http/Middleware/EnsureRole.php"
+public function handle(Request $request, Closure $next, string ...$roles): Response
+{
+    abort_unless(in_array($request->user()?->role, $roles, true), 403);
+
+    return $next($request);
+}
+```
+
+```php title="bootstrap/app.php"
+use App\Http\Middleware\EnsureRole;
+
+->withMiddleware(function (Middleware $middleware): void {
+    $middleware->alias(['role' => EnsureRole::class]);
+})
+```
+
+## Route
+
+```php title="routes/web.php"
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:5,1'); // 5 kali per menit
+});
+
+Route::middleware('auth')->group(function () {
+    Route::view('/dashboard', 'dashboard')->name('dashboard');
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+});
+
+Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::get('/users', [UserController::class, 'index'])->name('users.index');
+});
+```
+
+Lebih dari satu role: `role:admin,staff`.
+
+## Di Blade
+
+```blade title="resources/views/dashboard.blade.php"
+@auth
+    <p>Halo, {{ auth()->user()->name }}</p>
+@endauth
+
+@if (auth()->user()->role === 'admin')
+    <a href="{{ route('users.index') }}">Kelola pengguna</a>
+@endif
+
+<form method="POST" action="{{ route('logout') }}">
+    @csrf
+    <button>Keluar</button>
+</form>
+```
+
+## Ingat
+
+- Menyembunyikan tombol di Blade belum mengamankan halamannya. Route-nya tetap harus memakai middleware.
+- Jangan masukkan `role` ke `$fillable` model User. Pengguna bisa menjadikan dirinya admin lewat form. Ubah dengan `$user->role = 'admin'` lalu `save()`.
+- Laravel 10 ke bawah: alias middleware didaftarkan di `app/Http/Kernel.php`, bukan `bootstrap/app.php`.

@@ -1,0 +1,89 @@
+@import "tailwindcss" source("../");
+
+:root {
+	color-scheme: light dark;
+	--bg: light-dark(#ffffff, #10151a);
+	--fg: light-dark(#17212b, #e3e9ee);
+	--muted: light-dark(#566573, #96a4b1);
+	--line: light-dark(#dbe2e8, #29333d);
+	--accent: light-dark(#0b6e6e, #5cc8c0);
+	--accent-soft: light-dark(#e2f2f1, #17302f);
+	--code-bg: light-dark(#f6f8fa, #161d24);
+}
+
+@theme inline {
+	--color-bg: var(--bg);
+	--color-fg: var(--fg);
+	--color-muted: var(--muted);
+	--color-line: var(--line);
+	--color-accent: var(--accent);
+	--color-accent-soft: var(--accent-soft);
+	--color-code: var(--code-bg);
+	--font-sans: var(--font-geist-sans);
+	--font-mono: var(--font-geist-mono);
+}
+
+body {
+	background: var(--bg);
+	color: var(--fg);
+}
+
+/* Kode: warna dari shiki, mengikuti tema perangkat */
+.code-block pre {
+	overflow-x: auto;
+	padding: 0.875rem 1rem;
+	font-family: var(--font-geist-mono), monospace;
+	font-size: 0.8125rem;
+	line-height: 1.65;
+	tab-size: 4;
+}
+.code-block .shiki,
+.code-block .shiki span {
+	color: light-dark(var(--shiki-light), var(--shiki-dark));
+}
+
+/* Isi kartu yang ditulis di MDX */
+.card-body > * + * {
+	margin-top: 1rem;
+}
+.card-body h2 {
+	margin-top: 2.5rem;
+	font-size: 1.25rem;
+	font-weight: 600;
+}
+.card-body > h2:first-child {
+	margin-top: 0;
+}
+.card-body ul {
+	list-style: disc;
+	padding-left: 1.25rem;
+}
+.card-body li + li {
+	margin-top: 0.5rem;
+}
+.card-body :not(pre) > code {
+	border-radius: 0.25rem;
+	background: var(--code-bg);
+	padding: 0.1rem 0.3rem;
+	font-size: 0.875em;
+	overflow-wrap: anywhere;
+}
+.card-body a {
+	color: var(--accent);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.card-body table {
+	width: 100%;
+	font-size: 0.9375rem;
+}
+.card-body th,
+.card-body td {
+	border-bottom: 1px solid var(--line);
+	padding: 0.5rem 1rem 0.5rem 0;
+	text-align: left;
+	vertical-align: top;
+}
+.card-body th {
+	font-weight: 600;
+}

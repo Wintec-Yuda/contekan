@@ -1,0 +1,90 @@
+export const card = {
+	title: "Upload gambar",
+	summary: "Simpan, tampilkan, ganti, dan hapus gambar. File lama tidak tertinggal.",
+	group: "Fitur",
+	keywords: ["upload", "unggah", "gambar", "foto", "file", "storage", "image", "storage:link"],
+	tested: "Laravel 13.50, PHP 8.5",
+	docs: "https://laravel.com/docs/13.x/filesystem",
+};
+
+## Siapkan
+
+```bash
+# sekali saja di setiap komputer atau server
+php artisan storage:link
+```
+
+Di tabel cukup simpan alamat filenya:
+
+```php title="database/migrations/..._create_products_table.php" from="database/migrations/2027_01_01_071845_create_products_table.php"
+$table->string('image')->nullable();
+```
+
+## Form dan tampilan
+
+```blade title="resources/views/products/image.blade.php"
+@if ($product->image)
+    <img src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->name }}" width="200">
+@endif
+
+<form method="POST" action="{{ route('products.image.update', $product) }}" enctype="multipart/form-data">
+    @csrf
+    @method('PUT')
+    <input type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-label="Gambar">
+    @error('image')
+        <p role="alert">{{ $message }}</p>
+    @enderror
+    <button>Simpan</button>
+</form>
+```
+
+## Simpan, ganti, hapus
+
+```php title="app/Http/Controllers/ProductImageController.php"
+use Illuminate\Support\Facades\Storage;
+
+public function update(Request $request, Product $product)
+{
+    $request->validate([
+        'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'], // maksimal 2 MB
+    ]);
+
+    $old = $product->image;
+    $product->update(['image' => $request->file('image')->store('products', 'public')]);
+
+    if ($old) {
+        Storage::disk('public')->delete($old);
+    }
+
+    return back()->with('success', 'Gambar disimpan.');
+}
+
+public function destroy(Product $product)
+{
+    if ($product->image) {
+        Storage::disk('public')->delete($product->image);
+        $product->update(['image' => null]);
+    }
+
+    return back()->with('success', 'Gambar dihapus.');
+}
+```
+
+## Produk dihapus, gambarnya ikut
+
+```php title="app/Models/Product.php"
+protected static function booted(): void
+{
+    static::deleted(function (Product $product) {
+        if ($product->image) {
+            Storage::disk('public')->delete($product->image);
+        }
+    });
+}
+```
+
+## Ingat
+
+- Form tanpa `enctype="multipart/form-data"` tidak mengirim file, hanya namanya.
+- Gambar 404 biasanya karena `storage:link` belum dijalankan. Kalau memakai `Storage::url()`, cek juga `APP_URL` di `.env`.
+- File besar tetap ditolak walau `max` dinaikkan? Naikkan juga `upload_max_filesize` dan `post_max_size` di `php.ini`.

@@ -1,0 +1,92 @@
+export const card = {
+	title: "Export PDF",
+	summary: "Ubah satu view Blade jadi PDF, untuk diunduh atau dilihat di browser.",
+	group: "Fitur",
+	keywords: ["pdf", "export", "ekspor", "unduh", "download", "cetak", "print", "laporan", "dompdf", "invoice"],
+	tested: "Laravel 13.50, PHP 8.5",
+	docs: "https://github.com/barryvdh/laravel-dompdf",
+};
+
+## Pasang
+
+```bash
+composer require barryvdh/laravel-dompdf
+```
+
+## Controller
+
+`filter()` sama dengan yang dipakai di [daftarnya](/laravel/list-query), jadi isi PDF mengikuti yang sedang dilihat.
+
+```php title="app/Http/Controllers/ProductReportController.php"
+use Barryvdh\DomPDF\Facade\Pdf;
+
+public function pdf(Request $request)
+{
+    $products = Product::with('category')
+        ->filter($request->only(['search', 'category_id']))
+        ->orderBy('name')
+        ->get();
+
+    $pdf = Pdf::loadView('reports.products-pdf', ['products' => $products])->setPaper('a4', 'portrait');
+
+    return $request->boolean('download')
+        ? $pdf->download('produk.pdf')
+        : $pdf->stream('produk.pdf'); // tampil di browser
+}
+```
+
+```php title="routes/web.php"
+Route::get('/reports/products/pdf', [ProductReportController::class, 'pdf'])->name('reports.products.pdf');
+```
+
+```blade title="Tombol" from="resources/views/products/index.blade.php"
+<a href="{{ route('reports.products.pdf', request()->query()) }}" target="_blank">PDF</a>
+```
+
+Tambahkan `?download=1` untuk langsung mengunduh.
+
+## View
+
+```blade title="resources/views/reports/products-pdf.blade.php"
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+        @page { margin: 1.5cm; }
+        body { font-family: sans-serif; font-size: 11px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #999; padding: 5px; text-align: left; }
+        .number { text-align: right; }
+    </style>
+</head>
+<body>
+    <img src="{{ public_path('images/logo.png') }}" height="40">
+    <h2>Laporan Produk</h2>
+    <p>Dicetak {{ now()->format('d-m-Y H:i') }}</p>
+
+    <table>
+        <thead>
+            <tr><th>No</th><th>Nama</th><th>Kategori</th><th class="number">Harga</th><th class="number">Stok</th></tr>
+        </thead>
+        <tbody>
+            @foreach ($products as $product)
+                <tr>
+                    <td>{{ $loop->iteration }}</td>
+                    <td>{{ $product->name }}</td>
+                    <td>{{ $product->category->name }}</td>
+                    <td class="number">{{ number_format($product->price, 0, ',', '.') }}</td>
+                    <td class="number">{{ $product->stock }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+</body>
+</html>
+```
+
+## Ingat
+
+- CSS-nya terbatas: tidak ada flex, grid, atau Tailwind. Pakai tabel dan CSS di dalam view-nya.
+- Gambar pakai `public_path()`, bukan `asset()`.
+- Jamnya selisih 7 jam? Ubah `timezone` di `config/app.php` jadi `Asia/Jakarta`.

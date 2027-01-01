@@ -1,0 +1,99 @@
+export const card = {
+	title: "Blade",
+	summary: "Layout, komponen yang dipakai ulang, form, perulangan, dan kondisi.",
+	group: "Tampilan",
+	keywords: ["blade", "layout", "komponen", "component", "slot", "props", "foreach", "if", "form", "template", "view"],
+	tested: "Laravel 13.50, PHP 8.5",
+	docs: "https://laravel.com/docs/13.x/blade",
+};
+
+## Layout
+
+```blade title="resources/views/components/layout.blade.php"
+@props(['title'])
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ $title }}</title>
+    @stack('styles')
+</head>
+<body>
+    <h1>{{ $title }}</h1>
+
+    @if (session('success'))
+        <p role="status">{{ session('success') }}</p>
+    @endif
+
+    {{ $slot }}
+
+    @stack('scripts')
+</body>
+</html>
+```
+
+```blade title="resources/views/users/index.blade.php"
+<x-layout title="Pengguna">
+    <ul>
+        @foreach ($users as $user)
+            <li>{{ $user->name }} ({{ $user->role }})</li>
+        @endforeach
+    </ul>
+</x-layout>
+```
+
+Skrip khusus satu halaman ditulis di antara `@push('scripts')` dan `@endpush`.
+
+## Komponen input
+
+```blade title="resources/views/components/input.blade.php"
+@props(['name', 'label', 'value' => null])
+
+<div>
+    <label for="{{ $name }}">{{ $label }}</label>
+    <input id="{{ $name }}" name="{{ $name }}" value="{{ old($name, $value) }}" {{ $attributes->merge(['type' => 'text']) }}>
+
+    @error($name)
+        <p role="alert">{{ $message }}</p>
+    @enderror
+</div>
+```
+
+```blade title="Pakai: teks biasa tanpa titik dua, nilai PHP dengan titik dua" from="resources/views/products/form.blade.php"
+<x-input name="name" label="Nama" :value="$product->name" />
+<x-input name="stock" label="Stok" :value="$product->stock" type="number" min="0" />
+```
+
+## Perulangan dan angka
+
+```blade title="resources/views/products/index.blade.php"
+@forelse ($products as $product)
+    <tr>
+        <td>{{ $product->name }}</td>
+        <td>Rp {{ number_format($product->price, 0, ',', '.') }}</td>
+    </tr>
+@empty
+    <tr><td colspan="6">Produk tidak ditemukan.</td></tr>
+@endforelse
+```
+
+## Yang sering dicari
+
+| Kebutuhan | Tulis |
+| --- | --- |
+| Nomor urut | `$loop->iteration` |
+| Baris pertama atau terakhir | `$loop->first`, `$loop->last` |
+| Centang, pilihan, nonaktif | `@checked(...)`, `@selected(...)`, `@disabled(...)` |
+| Class dengan syarat | `@class(['active' => $isActive])` |
+| Sudah login atau belum | `@auth`, `@guest` |
+| Pakai potongan view | `@include('partials.menu')` |
+| Data PHP ke JavaScript | `@js($data)` |
+| Tanggal | `$product->created_at->format('d-m-Y')` |
+
+## Ingat
+
+- `{{ }}` aman untuk isi dari pengguna. `{!! !!}` menampilkan HTML apa adanya, jangan dipakai untuk isi dari pengguna.
+- Form selain GET wajib punya `@csrf`. Untuk PUT dan DELETE, method form-nya tetap POST, lalu tambah `@method('PUT')`.
+- Folder menjadi titik: `components/form/input.blade.php` dipanggil `<x-form.input />`.

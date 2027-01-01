@@ -1,0 +1,93 @@
+export const card = {
+	title: "One to Many",
+	summary: "Satu kategori punya banyak produk, satu produk punya satu kategori.",
+	group: "Database",
+	keywords: ["one to many", "relasi", "satu ke banyak", "hasMany", "belongsTo", "foreign key", "with", "dropdown"],
+	tested: "Laravel 13.50, PHP 8.5",
+	docs: "https://laravel.com/docs/13.x/eloquent-relationships#one-to-many",
+};
+
+## Buat tabelnya
+
+Foreign key ada di tabel yang "banyak", yaitu `products`.
+
+```php title="database/migrations/..._create_products_table.php" from="database/migrations/2027_01_01_071845_create_products_table.php"
+$table->foreignId('category_id')->constrained()->cascadeOnDelete();
+```
+
+Pilihan saat kategorinya dihapus:
+
+- `cascadeOnDelete()`: produknya ikut terhapus.
+- `restrictOnDelete()`: kategori yang masih punya produk tidak bisa dihapus.
+- `nullable()->constrained()->nullOnDelete()`: produknya tetap ada, `category_id` jadi kosong.
+
+## Model
+
+```php title="app/Models/Category.php"
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+public function products(): HasMany
+{
+    return $this->hasMany(Product::class);
+}
+```
+
+```php title="app/Models/Product.php"
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+public function category(): BelongsTo
+{
+    return $this->belongsTo(Category::class);
+}
+```
+
+## Simpan
+
+```php title="Lewat kategori, category_id terisi sendiri" from="tests/Feature/OneToManyTest.php"
+$category->products()->create(['name' => 'Kopi Susu', 'price' => 18000]);
+
+$category->products()->createMany([
+    ['name' => 'Teh Melati', 'price' => 8000],
+    ['name' => 'Es Jeruk', 'price' => 10000],
+]);
+```
+
+```php title="Pindah kategori" from="tests/Feature/OneToManyTest.php"
+$product->category()->associate($other)->save();
+```
+
+## Ambil
+
+```php title="Query" from="tests/Feature/OneToManyTest.php"
+$name = $product->category->name;
+
+// sekalian relasinya, tidak query satu per satu
+$products = Product::with('category')->get();
+$categories = Category::with('products')->get();
+
+// jumlahnya di $category->products_count dan $category->products_sum_stock
+$categories = Category::withCount('products')->withSum('products', 'stock')->get();
+
+// yang punya produk, dan yang tidak punya
+$categories = Category::has('products')->get();
+$categories = Category::doesntHave('products')->get();
+```
+
+## Pilihan di form
+
+```blade title="resources/views/products/form.blade.php"
+<select id="category_id" name="category_id">
+    <option value="">Pilih kategori</option>
+    @foreach ($categories as $category)
+        <option value="{{ $category->id }}" @selected(old('category_id', $product->category_id) == $category->id)>
+            {{ $category->name }}
+        </option>
+    @endforeach
+</select>
+```
+
+## Ingat
+
+- `$category->products` adalah datanya, `$category->products()` adalah query yang masih bisa ditambah `where`.
+- Menampilkan relasi di dalam perulangan tanpa `with()` membuat satu query per baris. Halaman jadi lambat saat datanya banyak.
+- Nama kolom bukan `category_id`? Tulis di kedua sisi: `hasMany(Product::class, 'kolom')` dan `belongsTo(Category::class, 'kolom')`.
