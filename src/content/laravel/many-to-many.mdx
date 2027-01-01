@@ -82,16 +82,39 @@ Nilai kolom tambahan dibaca lewat `$tag->pivot->is_primary`.
 
 ## Dari form centang
 
-```blade title="resources/views/products/tags.blade.php"
-@foreach ($tags as $tag)
-    <label>
-        <input type="checkbox" name="tags[]" value="{{ $tag->id }}" @checked($product->tags->contains($tag))>
-        {{ $tag->name }}
-    </label>
-@endforeach
+```bash
+php artisan make:controller ProductTagController
 ```
 
+```blade title="resources/views/products/tags.blade.php"
+<x-layout :title="'Tag: '.$product->name">
+    <form method="POST" action="{{ route('products.tags.update', $product) }}">
+        @csrf
+        @method('PUT')
+
+        @foreach ($tags as $tag)
+            <label>
+                <input type="checkbox" name="tags[]" value="{{ $tag->id }}" @checked($product->tags->contains($tag))>
+                {{ $tag->name }}
+            </label>
+        @endforeach
+
+        <button>Simpan</button>
+    </form>
+</x-layout>
+```
+
+`<x-layout>` ada di kartu [Blade](/laravel/blade).
+
 ```php title="app/Http/Controllers/ProductTagController.php"
+use App\Models\Product;
+use App\Models\Tag;
+
+public function edit(Product $product)
+{
+    return view('products.tags', ['product' => $product->load('tags'), 'tags' => Tag::all()]);
+}
+
 public function update(Request $request, Product $product)
 {
     $data = $request->validate([
@@ -103,6 +126,13 @@ public function update(Request $request, Product $product)
 
     return back()->with('success', 'Tag disimpan.');
 }
+```
+
+```php title="routes/web.php"
+use App\Http\Controllers\ProductTagController;
+
+Route::get('/products/{product}/tags', [ProductTagController::class, 'edit'])->name('products.tags.edit');
+Route::put('/products/{product}/tags', [ProductTagController::class, 'update'])->name('products.tags.update');
 ```
 
 ## Ingat

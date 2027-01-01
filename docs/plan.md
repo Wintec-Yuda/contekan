@@ -42,7 +42,8 @@ Urutannya selalu sama. Bagian yang tidak perlu boleh dilewati.
 6. Versi yang dites dan tautan dokumentasi resmi.
 
 Aturan:
-- Satu kartu satu kebutuhan. Kalau lebih dari dua layar, pecah.
+- Satu kartu satu kebutuhan. Kartu panjang tidak dipecah, karena setiap kartu punya daftar isi.
+- Kode yang ditempel harus langsung jalan: baris use, route, dan halamannya ikut ditulis atau ditautkan ke kartu lain.
 - Tanpa teori. Penjelasan cukup di komentar kode.
 - Satu cara saja per kartu, yaitu yang aku pakai.
 - Kode harus sudah dijalankan di project contoh. Yang belum dites tidak ditayangkan.
@@ -76,7 +77,8 @@ Sama di semua framework, supaya gampang dibandingkan.
 - Framework (/laravel): semua kartunya, dikelompokkan: Dasar, Database, Fitur, Tampilan.
 - Kartu (/laravel/many-to-many): isi kartu, tombol salin di setiap kode, dan pindah ke framework lain untuk kebutuhan yang sama.
 - Pencarian bisa dibuka dari mana saja dengan Cmd+K. Kalau kosong, tampilkan kata yang dicari dan daftar framework.
-- Nyaman di laptop dan di ponsel, tema terang dan gelap.
+- Di layar lebar, daftar semua kartu ada di kiri dan isi kartu di kanan.
+- Nyaman di laptop dan di ponsel. Tema bawaan gelap, bisa diganti terang dan pilihannya diingat.
 
 ## Teknis
 - Next.js + MDX, pola yang sama seperti Fondasi. Halaman statis di GitHub Pages, terbit lewat push.

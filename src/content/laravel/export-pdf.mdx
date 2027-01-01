@@ -11,6 +11,7 @@ export const card = {
 
 ```bash
 composer require barryvdh/laravel-dompdf
+php artisan make:controller ProductReportController
 ```
 
 ## Controller
@@ -18,6 +19,7 @@ composer require barryvdh/laravel-dompdf
 `filter()` sama dengan yang dipakai di [daftarnya](/laravel/list-query), jadi isi PDF mengikuti yang sedang dilihat.
 
 ```php title="app/Http/Controllers/ProductReportController.php"
+use App\Models\Product;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 public function pdf(Request $request)
@@ -36,6 +38,8 @@ public function pdf(Request $request)
 ```
 
 ```php title="routes/web.php"
+use App\Http\Controllers\ProductReportController;
+
 Route::get('/reports/products/pdf', [ProductReportController::class, 'pdf'])->name('reports.products.pdf');
 ```
 

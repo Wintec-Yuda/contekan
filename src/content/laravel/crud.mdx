@@ -10,12 +10,26 @@ export const card = {
 ## Siapkan
 
 ```bash
-php artisan make:model Product -m
+php artisan make:model Product -mf
 php artisan make:controller ProductController --resource
 php artisan make:request ProductRequest
 ```
 
+```php title="database/migrations/..._create_products_table.php" from="database/migrations/2027_01_01_071845_create_products_table.php"
+Schema::create('products', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('category_id')->constrained()->cascadeOnDelete();
+    $table->string('name');
+    $table->unsignedInteger('price');
+    $table->unsignedInteger('stock')->default(0);
+    $table->string('image')->nullable();
+    $table->timestamps();
+});
+```
+
 ```php title="routes/web.php"
+use App\Http\Controllers\ProductController;
+
 Route::resource('products', ProductController::class)->except('show');
 ```
 
@@ -25,9 +39,13 @@ protected $fillable = ['category_id', 'name', 'price', 'stock', 'image'];
 
 ## Controller
 
-Isi `index()` ada di kartu [Pencarian dan pagination](/laravel/list-query), `ProductRequest` di kartu [Validasi](/laravel/validation).
+Hapus dulu `show()` bawaannya. Isi `index()` ada di kartu [Pencarian dan pagination](/laravel/list-query), `ProductRequest` di kartu [Validasi](/laravel/validation).
 
 ```php title="app/Http/Controllers/ProductController.php"
+use App\Http\Requests\ProductRequest;
+use App\Models\Category;
+use App\Models\Product;
+
 public function create()
 {
     return view('products.form', ['product' => new Product, 'categories' => Category::orderBy('name')->get()]);

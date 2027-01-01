@@ -1,6 +1,7 @@
 import type { MDXContent } from "mdx/types";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { readHeadings } from "./headings";
 import { frameworks, type FrameworkSlug } from "./frameworks";
 
 export const groups = ["Dasar", "Database", "Fitur", "Tampilan"] as const;
@@ -17,7 +18,7 @@ export type CardInfo = {
 	docs: string;
 };
 
-export type Card = CardInfo & { framework: FrameworkSlug; topic: string; Content: MDXContent };
+export type Card = CardInfo & { framework: FrameworkSlug; topic: string; source: string; headings: { id: string; text: string }[]; Content: MDXContent };
 
 const contentDir = path.join(process.cwd(), "src/content");
 
@@ -25,7 +26,8 @@ async function loadCard(framework: FrameworkSlug, topic: string): Promise<Card> 
 	const file = await import(`@/content/${framework}/${topic}.mdx`);
 	const info = file.card as CardInfo | undefined;
 	if (!info || !groups.includes(info.group)) throw new Error(`${framework}/${topic}.mdx: "export const card" belum ada, atau group-nya tidak dikenal`);
-	return { ...info, framework, topic, Content: file.default };
+	const source = await readFile(path.join(contentDir, framework, `${topic}.mdx`), "utf8");
+	return { ...info, framework, topic, source, headings: readHeadings(source), Content: file.default };
 }
 
 /** Semua kartu satu framework, dibaca dari isi foldernya. Folder yang belum ada berarti belum ada kartu. */
@@ -42,4 +44,8 @@ export async function getCards(framework: FrameworkSlug): Promise<Card[]> {
 export async function getFrameworksWithCards() {
 	const all = await Promise.all(frameworks.map(async (framework) => ({ ...framework, cards: await getCards(framework.slug) })));
 	return all.filter((framework) => framework.cards.length > 0);
+}
+
+export function groupCards(cards: Card[]) {
+	return groups.map((group) => ({ group, items: cards.filter((card) => card.group === group) })).filter(({ items }) => items.length > 0);
 }

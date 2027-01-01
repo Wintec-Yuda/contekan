@@ -1,7 +1,7 @@
 @import "tailwindcss" source("../");
 
 :root {
-	color-scheme: light dark;
+	color-scheme: dark;
 	--bg: light-dark(#ffffff, #10151a);
 	--fg: light-dark(#17212b, #e3e9ee);
 	--muted: light-dark(#566573, #96a4b1);
@@ -9,6 +9,15 @@
 	--accent: light-dark(#0b6e6e, #5cc8c0);
 	--accent-soft: light-dark(#e2f2f1, #17302f);
 	--code-bg: light-dark(#f6f8fa, #161d24);
+}
+
+/* Bawaannya gelap. Pilihan terang dipasang oleh tombol tema. */
+:root[data-theme="light"] {
+	color-scheme: light;
+}
+
+html {
+	scroll-padding-top: 5rem;
 }
 
 @theme inline {
@@ -28,7 +37,7 @@ body {
 	color: var(--fg);
 }
 
-/* Kode: warna dari shiki, mengikuti tema perangkat */
+/* Kode: warna dari shiki, mengikuti tema yang dipilih */
 .code-block pre {
 	overflow-x: auto;
 	padding: 0.875rem 1rem;
@@ -86,4 +95,10 @@ body {
 }
 .card-body th {
 	font-weight: 600;
+}
+/* Jebakan dibuat menonjol, karena ini yang dicari saat ada error */
+.card-body h2#ingat + ul {
+	border-radius: 0.5rem;
+	background: var(--accent-soft);
+	padding: 1rem 1.25rem 1rem 2.25rem;
 }

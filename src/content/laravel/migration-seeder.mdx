@@ -76,6 +76,8 @@ php artisan db:seed --class=CategorySeeder
 ```
 
 ```php title="database/seeders/CategorySeeder.php"
+use App\Models\Category;
+
 public function run(): void
 {
     foreach (['Makanan', 'Minuman', 'Camilan'] as $name) {
@@ -101,7 +103,11 @@ public function run(): void
 php artisan make:factory ProductFactory
 ```
 
+Modelnya harus memakai `use HasFactory`. Sudah otomatis kalau dibuat dengan `make:model Product -f`.
+
 ```php title="database/factories/ProductFactory.php"
+use App\Models\Category;
+
 public function definition(): array
 {
     return [

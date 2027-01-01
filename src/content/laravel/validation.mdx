@@ -59,6 +59,9 @@ public function attributes(): array
 Kalau tidak lolos, pengguna otomatis kembali ke form. Permintaan JSON mendapat status 422.
 
 ```php title="app/Http/Controllers/ProductController.php"
+use App\Http\Requests\ProductRequest;
+use App\Models\Product;
+
 public function store(ProductRequest $request)
 {
     Product::create($request->validated());

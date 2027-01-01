@@ -23,9 +23,9 @@ export default async function FrameworkPage({ params }: PageProps<"/[framework]"
 	if (!framework) notFound();
 
 	return (
-		<>
+		<div className="py-10">
 			<h1 className="text-3xl font-semibold tracking-tight">{framework.title}</h1>
 			<CardList cards={framework.cards} />
-		</>
+		</div>
 	);
 }

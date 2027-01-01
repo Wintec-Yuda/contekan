@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CardContents } from "@/components/card-contents";
 import { FrameworkSwitch } from "@/components/framework-switch";
 import { getFrameworksWithCards } from "@/lib/cards";
 
@@ -32,17 +33,20 @@ export default async function CardPage({ params }: PageProps<"/[framework]/[topi
 	const { Content } = card;
 
 	return (
-		<article>
-			<Link href={`/${framework.slug}`} className="text-sm text-muted hover:text-accent">
-				{framework.title}
-			</Link>
-			<h1 className="mt-1 text-3xl font-semibold tracking-tight">{card.title}</h1>
-			<p className="mt-2 text-muted">{card.summary}</p>
-			<FrameworkSwitch topic={card.topic} current={framework.slug} frameworks={sameTopic} />
-			<div className="card-body mt-8">
+		<article className="py-8 sm:py-10 xl:grid xl:grid-cols-[minmax(0,1fr)_11rem] xl:gap-x-10">
+			<header className="max-w-4xl">
+				<Link href={`/${framework.slug}`} className="inline-flex min-h-10 items-center text-sm text-accent hover:underline lg:hidden">
+					← Semua kartu {framework.title}
+				</Link>
+				<h1 className="text-3xl font-semibold tracking-tight">{card.title}</h1>
+				<p className="mt-2 text-muted">{card.summary}</p>
+				<FrameworkSwitch topic={card.topic} current={framework.slug} frameworks={sameTopic} />
+			</header>
+			<CardContents headings={card.headings} />
+			<div className="card-body mt-8 max-w-4xl min-w-0">
 				<Content />
 			</div>
-			<footer className="mt-10 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-4 text-sm text-muted">
+			<footer className="mt-10 flex max-w-4xl flex-wrap gap-x-6 gap-y-1 border-t border-line pt-4 text-sm text-muted xl:col-start-1">
 				<span>Dites di {card.tested}</span>
 				<a href={card.docs} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-4">
 					Dokumentasi resmi

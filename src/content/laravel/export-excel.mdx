@@ -12,11 +12,23 @@ export const card = {
 ```bash
 composer require maatwebsite/excel
 php artisan make:export ProductsExport --model=Product
+php artisan make:controller ProductReportController
 ```
 
 ## Class export
 
 ```php title="app/Exports/ProductsExport.php"
+use App\Models\Product;
+use Illuminate\Database\Eloquent\Builder;
+use Maatwebsite\Excel\Concerns\FromQuery;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
+use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
+
 class ProductsExport extends StringValueBinder implements FromQuery, ShouldAutoSize, WithColumnFormatting, WithCustomValueBinder, WithHeadings, WithMapping, WithStrictNullComparison
 {
     public function __construct(private array $filters = [])
@@ -52,22 +64,10 @@ class ProductsExport extends StringValueBinder implements FromQuery, ShouldAutoS
 }
 ```
 
-```php title="use di atas class" from="app/Exports/ProductsExport.php"
-use App\Models\Product;
-use Illuminate\Database\Eloquent\Builder;
-use Maatwebsite\Excel\Concerns\FromQuery;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Concerns\WithColumnFormatting;
-use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
-use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
-```
-
 ## Controller
 
 ```php title="app/Http/Controllers/ProductReportController.php"
+use App\Exports\ProductsExport;
 use Maatwebsite\Excel\Facades\Excel;
 
 public function excel(Request $request)
@@ -79,6 +79,8 @@ public function excel(Request $request)
 ```
 
 ```php title="routes/web.php"
+use App\Http\Controllers\ProductReportController;
+
 Route::get('/reports/products/excel', [ProductReportController::class, 'excel'])->name('reports.products.excel');
 ```
 

@@ -12,6 +12,8 @@ export const card = {
 ```bash
 # sekali saja di setiap komputer atau server
 php artisan storage:link
+
+php artisan make:controller ProductImageController
 ```
 
 Di tabel cukup simpan alamat filenya:
@@ -23,25 +25,35 @@ $table->string('image')->nullable();
 ## Form dan tampilan
 
 ```blade title="resources/views/products/image.blade.php"
-@if ($product->image)
-    <img src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->name }}" width="200">
-@endif
+<x-layout :title="'Gambar: '.$product->name">
+    @if ($product->image)
+        <img src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->name }}" width="200">
+    @endif
 
-<form method="POST" action="{{ route('products.image.update', $product) }}" enctype="multipart/form-data">
-    @csrf
-    @method('PUT')
-    <input type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-label="Gambar">
-    @error('image')
-        <p role="alert">{{ $message }}</p>
-    @enderror
-    <button>Simpan</button>
-</form>
+    <form method="POST" action="{{ route('products.image.update', $product) }}" enctype="multipart/form-data">
+        @csrf
+        @method('PUT')
+        <input type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-label="Gambar">
+        @error('image')
+            <p role="alert">{{ $message }}</p>
+        @enderror
+        <button>Simpan</button>
+    </form>
+</x-layout>
 ```
+
+`<x-layout>` ada di kartu [Blade](/laravel/blade).
 
 ## Simpan, ganti, hapus
 
 ```php title="app/Http/Controllers/ProductImageController.php"
+use App\Models\Product;
 use Illuminate\Support\Facades\Storage;
+
+public function edit(Product $product)
+{
+    return view('products.image', ['product' => $product]);
+}
 
 public function update(Request $request, Product $product)
 {
@@ -70,9 +82,19 @@ public function destroy(Product $product)
 }
 ```
 
+```php title="routes/web.php"
+use App\Http\Controllers\ProductImageController;
+
+Route::get('/products/{product}/image', [ProductImageController::class, 'edit'])->name('products.image.edit');
+Route::put('/products/{product}/image', [ProductImageController::class, 'update'])->name('products.image.update');
+Route::delete('/products/{product}/image', [ProductImageController::class, 'destroy'])->name('products.image.destroy');
+```
+
 ## Produk dihapus, gambarnya ikut
 
 ```php title="app/Models/Product.php"
+use Illuminate\Support\Facades\Storage;
+
 protected static function booted(): void
 {
     static::deleted(function (Product $product) {

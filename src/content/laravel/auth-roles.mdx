@@ -19,6 +19,10 @@ $table->string('role')->default('staff')->after('email');
 
 ## Login dan logout
 
+```bash
+php artisan make:controller LoginController
+```
+
 ```php title="app/Http/Controllers/LoginController.php"
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -54,6 +58,20 @@ public function destroy(Request $request)
 }
 ```
 
+```blade title="resources/views/auth/login.blade.php"
+<x-layout title="Masuk">
+    <form method="POST" action="{{ route('login') }}">
+        @csrf
+        <x-input name="email" label="Email" type="email" autocomplete="username" />
+        <x-input name="password" label="Password" type="password" autocomplete="current-password" />
+        <label><input type="checkbox" name="remember" value="1"> Ingat saya</label>
+        <button>Masuk</button>
+    </form>
+</x-layout>
+```
+
+`<x-layout>` dan `<x-input>` ada di kartu [Blade](/laravel/blade).
+
 ## Middleware role
 
 ```bash
@@ -80,6 +98,9 @@ use App\Http\Middleware\EnsureRole;
 ## Route
 
 ```php title="routes/web.php"
+use App\Http\Controllers\LoginController;
+use App\Http\Controllers\UserController;
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:5,1'); // 5 kali per menit
