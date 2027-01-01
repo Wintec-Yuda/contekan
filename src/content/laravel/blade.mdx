@@ -3,7 +3,7 @@ export const card = {
 	summary: "Layout, komponen yang dipakai ulang, form, perulangan, dan kondisi.",
 	group: "Tampilan",
 	keywords: ["blade", "layout", "komponen", "component", "slot", "props", "foreach", "if", "form", "template", "view"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://laravel.com/docs/13.x/blade",
 };
 
@@ -34,6 +34,15 @@ export const card = {
 </html>
 ```
 
+<Explain title="$slot, @props, dan @stack">
+
+- `{{ $slot }}`: tempat isi di antara `<x-layout>` dan `</x-layout>`.
+- `@props(['title'])`: nilai yang dikirim lewat atribut, misalnya `<x-layout title="Produk">`.
+- `@stack('scripts')`: tempat menampung yang ditulis halaman lain dengan `@push('scripts')`.
+- `session('success')`: pesan dari `->with('success', '...')` di controller.
+
+</Explain>
+
 ```blade title="resources/views/users/index.blade.php"
 <x-layout title="Pengguna">
     <ul>
@@ -61,10 +70,25 @@ Skrip khusus satu halaman ditulis di antara `@push('scripts')` dan `@endpush`.
 </div>
 ```
 
+<Explain title="Ke mana perginya atribut lain?">
+
+Atribut yang tidak ada di `@props` masuk ke `$attributes`. Jadi `type="number" min="0"` pindah ke elemen `<input>`.
+
+`merge(['type' => 'text'])` adalah nilai bawaannya, dipakai kalau `type` tidak ditulis.
+
+</Explain>
+
 ```blade title="Pakai: teks biasa tanpa titik dua, nilai PHP dengan titik dua" from="resources/views/products/form.blade.php"
 <x-input name="name" label="Nama" :value="$product->name" />
 <x-input name="stock" label="Stok" :value="$product->stock" type="number" min="0" />
 ```
+
+<Explain title="Kapan pakai titik dua?">
+
+- `label="Nama"`: teks apa adanya.
+- `:value="$product->name"`: kode PHP. Tanpa titik dua, yang tampil tulisan `$product->name`.
+
+</Explain>
 
 ## Perulangan dan angka
 

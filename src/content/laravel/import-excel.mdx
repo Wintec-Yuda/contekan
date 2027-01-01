@@ -1,0 +1,140 @@
+export const card = {
+	title: "Import Excel",
+	summary: "Baca file Excel atau CSV, periksa setiap baris, dan tunjukkan baris yang salah.",
+	group: "Fitur",
+	keywords: ["import", "impor", "excel", "xlsx", "csv", "upload excel", "maatwebsite", "validasi baris", "spreadsheet"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://docs.laravel-excel.com/3.1/imports/",
+};
+
+## Siapkan
+
+```bash
+composer require maatwebsite/excel
+php artisan make:import ProductsImport --model=Product
+php artisan make:controller ProductImportController
+```
+
+Baris pertama file harus berisi judul kolom:
+
+| Nama | Kategori | Harga | Stok |
+| --- | --- | --- | --- |
+| Kopi | Minuman | 18000 | 5 |
+
+## Class import
+
+```php title="app/Imports/ProductsImport.php"
+use App\Models\Category;
+use App\Models\Product;
+use Illuminate\Database\Eloquent\Model;
+use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
+use Maatwebsite\Excel\Concerns\ToModel;
+use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithValidation;
+
+class ProductsImport implements SkipsEmptyRows, ToModel, WithHeadingRow, WithValidation
+{
+    public function model(array $row): ?Model
+    {
+        // kunci dari judul kolom: "Nama Produk" jadi nama_produk
+        return new Product([
+            'category_id' => Category::firstOrCreate(['name' => $row['kategori']])->id,
+            'name' => $row['nama'],
+            'price' => $row['harga'],
+            'stock' => $row['stok'],
+        ]);
+    }
+
+    public function rules(): array
+    {
+        return [
+            'nama' => ['required', 'max:100', 'distinct', 'unique:products,name'],
+            'kategori' => ['required'],
+            'harga' => ['required', 'integer', 'min:0'],
+            'stok' => ['required', 'integer', 'min:0'],
+        ];
+    }
+}
+```
+
+<Explain title="Dari mana $row['nama']?">
+
+`WithHeadingRow` memakai judul kolom sebagai kunci, dalam huruf kecil dan spasi jadi garis bawah. Judul "Nama Produk" dibaca `$row['nama_produk']`.
+
+- `model()` dipanggil sekali untuk setiap baris, dan mengembalikan satu produk.
+- `firstOrCreate(['name' => ...])->id`: cari kategorinya, buat kalau belum ada, lalu ambil id-nya.
+- `rules()` memakai kunci yang sama dengan `$row`.
+- `distinct`: tidak boleh ada nama kembar di dalam file yang sama.
+
+</Explain>
+
+## Controller
+
+```php title="app/Http/Controllers/ProductImportController.php"
+use App\Imports\ProductsImport;
+use Maatwebsite\Excel\Facades\Excel;
+use Maatwebsite\Excel\Validators\ValidationException;
+
+public function create()
+{
+    return view('products.import');
+}
+
+public function store(Request $request)
+{
+    $request->validate(['file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:5120']]);
+
+    try {
+        Excel::import(new ProductsImport, $request->file('file'));
+    } catch (ValidationException $e) {
+        $messages = collect($e->failures())->map(fn ($failure) => "Baris {$failure->row()}: ".implode(', ', $failure->errors()));
+
+        return back()->withErrors($messages->all());
+    }
+
+    return redirect()->route('products.index')->with('success', 'Data berhasil diimpor.');
+}
+```
+
+<Explain title="Kalau baris ke-3 salah?">
+
+Tidak ada yang tersimpan, termasuk baris yang benar. Pengguna melihat "Baris 3: ..." lalu memperbaiki filenya.
+
+`$e->failures()` berisi daftar kesalahan. Setiap isinya punya `row()` (nomor baris di Excel) dan `errors()` (pesannya).
+
+</Explain>
+
+```php title="routes/web.php"
+use App\Http\Controllers\ProductImportController;
+
+Route::get('/products/import', [ProductImportController::class, 'create'])->name('products.import.create');
+Route::post('/products/import', [ProductImportController::class, 'store'])->name('products.import.store');
+```
+
+## Form
+
+```blade title="resources/views/products/import.blade.php"
+<x-layout title="Impor produk">
+    @if ($errors->any())
+        <ul role="alert">
+            @foreach ($errors->all() as $message)
+                <li>{{ $message }}</li>
+            @endforeach
+        </ul>
+    @endif
+
+    <form method="POST" action="{{ route('products.import.store') }}" enctype="multipart/form-data">
+        @csrf
+        <input type="file" name="file" accept=".xlsx,.csv" aria-label="File Excel">
+        <button>Impor</button>
+    </form>
+</x-layout>
+```
+
+`<x-layout>` ada di kartu [Blade](/laravel/blade).
+
+## Ingat
+
+- `Undefined array key "nama"` berarti judul kolom di file berbeda dengan yang ditulis di kode.
+- `ValidationException` di sini milik `Maatwebsite`, bukan milik Laravel. Salah impor, error-nya tidak tertangkap.
+- Tanggal dari Excel datang sebagai angka. Ubah dengan `Date::excelToDateTimeObject($row['tanggal'])` dari `PhpOffice\PhpSpreadsheet\Shared\Date`.

@@ -1,0 +1,91 @@
+export const card = {
+	title: "Menulis tes",
+	summary: "Tes halaman, form, login, dan API dengan PHPUnit.",
+	group: "Dasar",
+	keywords: ["test", "tes", "phpunit", "feature test", "assert", "RefreshDatabase", "factory", "actingAs", "fake", "unit test"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/http-tests",
+};
+
+## Siapkan
+
+```bash
+php artisan make:test OrderTest
+php artisan test
+php artisan test --filter=OrderTest
+```
+
+<Explain title="Supaya tidak menyentuh database asli">
+
+`RefreshDatabase` **mengosongkan** database yang dipakai. Pastikan `phpunit.xml` memakai SQLite di memori:
+
+`<env name="DB_CONNECTION" value="sqlite"/>` dan `<env name="DB_DATABASE" value=":memory:"/>`
+
+Di Laravel 9 dan 10 dua baris ini ada tapi masih berupa komentar. Hapus tanda `<!--` dan `-->`.
+
+</Explain>
+
+## Tes form
+
+```php title="tests/Feature/OrderTest.php"
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+class OrderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_everything_is_cancelled_when_stock_runs_out(): void
+    {
+        $coffee = Product::factory()->create(['stock' => 5]);
+        $tea = Product::factory()->create(['name' => 'Teh', 'stock' => 1]);
+
+        $input = ['items' => [['product_id' => $coffee->id, 'quantity' => 2], ['product_id' => $tea->id, 'quantity' => 2]]];
+        $this->actingAs(User::factory()->create())->post(route('orders.store'), $input)->assertSessionHasErrors(['items' => 'Stok Teh tinggal 1.']);
+
+        $this->assertSame(0, Order::count());
+        $this->assertSame(5, $coffee->fresh()->stock);
+    }
+}
+```
+
+<Explain title="Susunan satu tes">
+
+1. **Siapkan**: buat data dengan factory.
+2. **Lakukan**: `actingAs($user)` berarti login sebagai user itu, lalu `post(...)` mengirim form.
+3. **Pastikan**: `assertSame(5, ...)` gagal kalau hasilnya bukan 5. Yang diharapkan ditulis di depan.
+
+`fresh()` membaca ulang dari database, karena `$coffee` masih memegang nilai lama.
+
+</Explain>
+
+## Tes API
+
+```php title="Status dan isi JSON" from="tests/Feature/ApiTest.php"
+$this->getJson('/api/products')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.category', 'Minuman');
+
+$this->postJson('/api/products', [])->assertUnprocessable()->assertJsonPath('errors.name.0', 'Nama wajib diisi.');
+
+$this->deleteJson("/api/products/{$id}")->assertNoContent();
+```
+
+Login untuk API: `Sanctum::actingAs(User::factory()->create());`
+
+## Yang sering dipakai
+
+| Memastikan | Tulis |
+| --- | --- |
+| Berhasil, tidak ditemukan, dilarang | `assertOk()`, `assertNotFound()`, `assertForbidden()` |
+| Pindah halaman | `assertRedirect(route('products.index'))` |
+| Teks tampil di halaman | `assertSee('Kopi')` |
+| Ada error di kolom ini | `assertSessionHasErrors('name')` |
+| Ada di database | `assertDatabaseHas('products', ['name' => 'Kopi'])` |
+| Jumlah baris | `assertDatabaseCount('products', 1)` |
+| Email atau job tidak sungguh dikirim | `Mail::fake()`, `Queue::fake()` |
+
+## Ingat
+
+- Nama method harus diawali `test_`, kalau tidak dilewati.
+- Tes gagal tanpa alasan jelas? Tambahkan `$this->withoutExceptionHandling();` di awal untuk melihat error aslinya.

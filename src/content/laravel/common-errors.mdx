@@ -1,0 +1,76 @@
+export const card = {
+	title: "Pesan error dan solusinya",
+	summary: "Cari potongan pesan error-nya di sini, lalu lihat penyebab yang paling sering.",
+	group: "Dasar",
+	keywords: ["error", "debug", "419", "404", "500", "403", "class not found", "undefined variable", "access denied", "sqlstate", "blank", "putih", "permission denied", "vite manifest"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/errors",
+};
+
+## Lihat error lengkapnya
+
+```bash
+tail -n 50 storage/logs/laravel.log
+php artisan route:list
+php artisan optimize:clear
+```
+
+Di tengah kode, `dd($data)` menghentikan halaman dan menampilkan isinya. Pastikan `APP_DEBUG=true` di `.env`.
+
+## Halaman dan route
+
+| Pesan | Penyebab | Perbaikan |
+| --- | --- | --- |
+| 404 | Route tidak ada atau datanya tidak ditemukan | `php artisan route:list` |
+| 419 Page Expired | `@csrf` tidak ada di form | Tambahkan `@csrf` |
+| 403 | `authorize()` masih `false`, atau role tidak cocok | Ubah jadi `true`, cek role |
+| 405 Method not allowed | Form POST ke route PUT atau DELETE | Tambahkan `@method('PUT')` |
+| `Route [x] not defined` | Nama route salah | Cek `->name('x')` |
+| `Target class [X] does not exist` | `use` di `routes` belum ada, atau alias middleware belum terdaftar | Tambahkan `use` |
+| `Missing required parameter` | `route('products.edit')` tanpa produknya | `route('products.edit', $product)` |
+
+## Kode
+
+| Pesan | Penyebab | Perbaikan |
+| --- | --- | --- |
+| `Class "X" not found` | `use` belum ditulis | Tambahkan `use App\Models\X;` |
+| `Undefined variable $x` di view | Tidak dikirim dari controller | `view('...', ['x' => $x])` |
+| `Attempt to read property "name" on null` | Datanya `null`, misalnya produk tanpa kategori | `$product->category?->name` |
+| `Property [name] does not exist on this collection` | Hasil `get()` dipakai seperti satu data | Ganti `first()`, atau pakai `foreach` |
+| `View [x] not found` | Nama file atau foldernya salah | `products.form` berarti `views/products/form.blade.php` |
+| `Add [name] to fillable property` | Kolom belum ada di `$fillable` | Tambahkan di model |
+
+## Database
+
+| Pesan | Penyebab | Perbaikan |
+| --- | --- | --- |
+| `Access denied for user` | Username atau password di `.env` salah | Perbaiki, lalu `php artisan config:clear` |
+| `Connection refused` | MySQL belum jalan, atau port salah | Jalankan MySQL, cek `DB_PORT` |
+| `Unknown database` | Databasenya belum dibuat | Buat dulu di MySQL |
+| `Base table or view not found` | Migration belum jalan, atau nama tabel salah | `php artisan migrate` |
+| `Unknown column` | Kolom belum ada di tabel | Cek migration, `php artisan migrate:status` |
+| `Duplicate entry` | Nilai kembar di kolom `unique` | Tambahkan validasi `unique` |
+| `Cannot add or update a child row` | Id induknya tidak ada | Buat data induknya dulu |
+| `Field 'x' doesn't have a default value` | Kolom wajib tidak diisi | Isi, atau tambahkan `nullable()` |
+
+## Project baru dibuka
+
+| Pesan | Perbaikan |
+| --- | --- |
+| `vendor/autoload.php: Failed to open stream` | `composer install` |
+| `No application encryption key has been specified` | `php artisan key:generate` |
+| `Vite manifest not found` | `npm install` lalu `npm run build` |
+| `storage/logs ... Permission denied` | `chmod -R 775 storage bootstrap/cache` |
+
+<Explain title="Cara membaca halaman error">
+
+1. Baca baris paling atas: itu pesannya.
+2. Cari nama file di folder `app`, `routes`, atau `resources`. Yang di `vendor` hampir tidak pernah penyebabnya.
+3. Buka baris yang disebut. Kalau pesannya dari view, lihat juga controller yang mengirim datanya.
+
+</Explain>
+
+## Ingat
+
+- Sudah diperbaiki tapi error sama? `php artisan optimize:clear`, lalu muat ulang.
+- Ubah satu hal, lalu coba lagi. Mengubah banyak sekaligus membuat penyebabnya tidak ketahuan.

@@ -3,7 +3,7 @@ export const card = {
 	summary: "Satu kategori punya banyak produk, satu produk punya satu kategori.",
 	group: "Database",
 	keywords: ["one to many", "relasi", "satu ke banyak", "hasMany", "belongsTo", "foreign key", "with", "dropdown"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://laravel.com/docs/13.x/eloquent-relationships#one-to-many",
 };
 
@@ -14,6 +14,12 @@ Foreign key ada di tabel yang "banyak", yaitu `products`.
 ```php title="database/migrations/..._create_products_table.php" from="database/migrations/2027_01_01_071845_create_products_table.php"
 $table->foreignId('category_id')->constrained()->cascadeOnDelete();
 ```
+
+<Explain title="Bagaimana Laravel tahu tabel induknya?">
+
+Dari nama kolomnya: `category_id` berarti kolom `id` di tabel `categories`. Kalau namanya tidak mengikuti pola itu, sebutkan tabelnya: `foreignId('parent_id')->constrained('categories')`.
+
+</Explain>
 
 Pilihan saat kategorinya dihapus:
 
@@ -41,6 +47,17 @@ public function category(): BelongsTo
 }
 ```
 
+<Explain title="hasMany atau belongsTo?">
+
+Lihat siapa yang menyimpan kolom `category_id`:
+
+- Yang **punya** kolomnya memakai `belongsTo`. Di sini `products`.
+- Yang **tidak punya** kolomnya memakai `hasMany`. Di sini `categories`.
+
+Nama method juga mengikuti jumlahnya: `category()` tunggal, `products()` jamak.
+
+</Explain>
+
 ## Simpan
 
 ```php title="Lewat kategori, category_id terisi sendiri" from="tests/Feature/OneToManyTest.php"
@@ -52,9 +69,25 @@ $category->products()->createMany([
 ]);
 ```
 
+<Explain title="Sama dengan kode mana?">
+
+Baris pertama sama dengan ini, hanya `category_id`-nya diisi otomatis dari `$category`:
+
+`Product::create(['category_id' => $category->id, 'name' => 'Kopi Susu', 'price' => 18000])`
+
+`createMany([...])` membuat beberapa sekaligus. Setiap `[...]` di dalamnya adalah satu produk.
+
+</Explain>
+
 ```php title="Pindah kategori" from="tests/Feature/OneToManyTest.php"
 $product->category()->associate($other)->save();
 ```
+
+<Explain title="Apa kerja associate?">
+
+Mengisi `category_id` produk dengan id kategori `$other`. Belum masuk database sampai `save()` dipanggil.
+
+</Explain>
 
 ## Ambil
 
@@ -73,6 +106,17 @@ $categories = Category::has('products')->get();
 $categories = Category::doesntHave('products')->get();
 ```
 
+<Explain title="Kenapa perlu with()?">
+
+Misal ada 50 produk dan halaman menampilkan nama kategorinya.
+
+- `Product::all()`: 1 query produk, lalu 1 query kategori di **setiap** baris. Total 51 query.
+- `Product::with('category')->get()`: 1 query produk dan 1 query kategori. Total 2 query.
+
+Ini yang biasa ditanyakan sebagai masalah **N+1**.
+
+</Explain>
+
 ## Pilihan di form
 
 ```blade title="resources/views/products/form.blade.php"
@@ -85,6 +129,13 @@ $categories = Category::doesntHave('products')->get();
     @endforeach
 </select>
 ```
+
+<Explain title="Kenapa ada old() di sini?">
+
+- `old('category_id', $product->category_id)`: pakai pilihan terakhir pengguna kalau validasi gagal. Kalau tidak ada, pakai nilai dari database.
+- `@selected(...)`: menulis `selected` kalau isinya benar.
+
+</Explain>
 
 ## Ingat
 

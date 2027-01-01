@@ -7,7 +7,7 @@ const contentDir = "src/content";
 const problems = [];
 let blocks = 0;
 
-const normalize = (line) => line.replace(/\s*\/\/ .*$/, "").trim();
+const normalize = (line) => line.replace(/\s*\/\/ .*$/, "").replace("->create();", "").trim(); // ->create() penutup bootstrap/app.php tidak ikut ditempel
 
 for (const file of await readdir(contentDir, { recursive: true })) {
 	if (!file.endsWith(".mdx")) continue;
@@ -16,6 +16,7 @@ for (const file of await readdir(contentDir, { recursive: true })) {
 
 	for (const [, lang, meta, code] of source.matchAll(/^```(\w+)([^\n]*)\n([\s\S]*?)^```$/gm)) {
 		if (lang === "bash" || lang === "ini") continue; // perintah dan .env tidak punya padanan file
+		if (meta.includes('version="')) continue; // khusus versi lama, dites di project terpisah
 		const target = /(?:from|title)="([^"]+)"/.exec(meta.replace(/title="[^"]*"(?=.*from=)/, ""))?.[1];
 		if (!target) {
 			problems.push(`${file}: blok ${lang} tanpa title atau from, jadi tidak bisa dicek`);

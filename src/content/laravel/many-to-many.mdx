@@ -3,7 +3,7 @@ export const card = {
 	summary: "Satu produk punya banyak tag, satu tag dipakai banyak produk. Disambung lewat tabel pivot.",
 	group: "Database",
 	keywords: ["many to many", "relasi", "banyak ke banyak", "pivot", "belongsToMany", "attach", "detach", "sync", "checkbox"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://laravel.com/docs/13.x/eloquent-relationships#many-to-many",
 };
 
@@ -25,6 +25,18 @@ Schema::create('product_tag', function (Blueprint $table) {
     $table->primary(['product_id', 'tag_id']); // pasangan yang sama tidak bisa dobel
 });
 ```
+
+<Explain title="Isi tabel pivot itu seperti apa?">
+
+Satu baris berarti satu pasangan produk dan tag. Contoh produk id 10 punya tag 1 dan 2, produk id 11 punya tag 1:
+
+| product_id | tag_id | is_primary |
+| --- | --- | --- |
+| 10 | 1 | 1 |
+| 10 | 2 | 0 |
+| 11 | 1 | 0 |
+
+</Explain>
 
 ## Model
 
@@ -53,17 +65,43 @@ public function products(): BelongsToMany
 ## Simpan
 
 ```php title="Tambah, lepas, ganti" from="tests/Feature/ManyToManyTest.php"
-$product->tags()->attach([1, 2]); // tambah
-$product->tags()->detach(1); // lepas satu, detach() tanpa isi melepas semua
-$product->tags()->sync([1, 3]); // ganti: hasil akhirnya persis 1 dan 3
-$product->tags()->syncWithoutDetaching([2, 3]); // tambah yang belum ada saja
+$product->tags()->attach([1, 2]); // pasang tag id 1 dan id 2
+$product->tags()->detach(1); // lepas tag id 1. detach() tanpa isi melepas semua
+$product->tags()->sync([1, 3]); // ganti: hasil akhirnya persis tag id 1 dan id 3
+$product->tags()->syncWithoutDetaching([2, 3]); // pasang yang belum ada, yang lama tetap
 ```
+
+<Explain title="Angka di dalam [1, 2] itu apa?">
+
+Itu **id** dari tabel `tags`, bukan jumlah. Boleh satu (`attach(1)`) atau beberapa sekaligus (`attach([1, 2])`).
+
+Misal isi tabel `tags`: id 1 = Promo, id 2 = Baru, id 3 = Terlaris. Lalu `$product` adalah Kopi Susu. Kalau keempat baris itu dijalankan berurutan:
+
+| Perintah | Tag Kopi Susu setelahnya |
+| --- | --- |
+| Awalnya | belum ada |
+| `attach([1, 2])` | Promo, Baru |
+| `detach(1)` | Baru |
+| `sync([1, 3])` | Promo, Terlaris |
+| `syncWithoutDetaching([2, 3])` | Promo, Baru, Terlaris |
+
+Yang berubah hanya tabel `product_tag`. Untuk form centang pakai `sync()`, karena yang tidak dicentang ikut dilepas.
+
+</Explain>
 
 ```php title="Dengan kolom tambahan di pivot" from="tests/Feature/ManyToManyTest.php"
 $product->tags()->attach(1, ['is_primary' => true]);
 $product->tags()->updateExistingPivot(1, ['is_primary' => false]);
 $product->tags()->sync([1 => ['is_primary' => true], 2]);
 ```
+
+<Explain title="Cara membaca [1 => [...], 2]">
+
+- `attach(1, ['is_primary' => true])`: pasang tag id 1, dan isi kolom `is_primary` di baris pivotnya.
+- `updateExistingPivot(1, [...])`: tag id 1 sudah terpasang, ubah kolom pivotnya saja.
+- `sync([1 => ['is_primary' => true], 2])`: yang di kiri `=>` adalah id tag, yang di kanan isi kolom pivotnya. Angka `2` tanpa `=>` berarti tag id 2 dengan nilai bawaan.
+
+</Explain>
 
 ## Ambil
 
@@ -77,6 +115,16 @@ $products = Product::whereHas('tags', fn ($query) => $query->where('name', 'Prom
 // jumlahnya di $product->tags_count
 $products = Product::withCount('tags')->get();
 ```
+
+<Explain title="with, whereHas, dan withCount bedanya apa?">
+
+- `with('tags')`: ambil produk **beserta** tag-nya. Semua produk tetap ikut.
+- `whereHas('tags', ...)`: **saring** produk berdasarkan tag-nya. Produk tanpa tag Promo tidak ikut.
+- `withCount('tags')`: hanya ambil **jumlahnya**, hasilnya di `$product->tags_count`.
+
+`'tags'` adalah nama method relasi di model Product, bukan nama tabel.
+
+</Explain>
 
 Nilai kolom tambahan dibaca lewat `$tag->pivot->is_primary`.
 
@@ -128,6 +176,14 @@ public function update(Request $request, Product $product)
 }
 ```
 
+<Explain title="Dari centang sampai tersimpan">
+
+- `name="tags[]"` di form membuat browser mengirim daftar. Centang Promo dan Baru menghasilkan `$data['tags'] = ['1', '2']`.
+- `'tags.*'` adalah aturan untuk setiap isi daftar itu.
+- `$data['tags'] ?? []`: kalau tidak ada yang dicentang, anggap daftar kosong, jadi semua tag dilepas.
+
+</Explain>
+
 ```php title="routes/web.php"
 use App\Http\Controllers\ProductTagController;
 
@@ -138,5 +194,5 @@ Route::put('/products/{product}/tags', [ProductTagController::class, 'update'])-
 ## Ingat
 
 - Nama tabel pivot: dua nama model, tunggal, urut abjad. Jadi `product_tag`, bukan `tag_product` atau `products_tags`.
-- `attach()` dengan tag yang sudah terpasang akan error `UniqueConstraintViolationException`. Pakai `syncWithoutDetaching()`.
+- `attach()` dengan tag yang sudah terpasang akan error `UniqueConstraintViolationException` (Laravel 9: `QueryException`). Pakai `syncWithoutDetaching()`.
 - Kalau tidak ada yang dicentang, browser tidak mengirim `tags` sama sekali. Karena itu perlu `?? []`.

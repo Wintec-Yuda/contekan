@@ -1,0 +1,87 @@
+export const card = {
+	title: "Kirim email",
+	summary: "Email dengan template Blade dan lampiran. Saat mencoba, isinya masuk ke file log.",
+	group: "Fitur",
+	keywords: ["email", "mail", "mailable", "smtp", "gmail", "mailtrap", "lampiran", "attachment", "notifikasi"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/mail",
+};
+
+## Siapkan
+
+```bash
+php artisan make:mail OrderCreated
+```
+
+```ini title=".env saat mencoba: tulis ke storage/logs/laravel.log"
+MAIL_MAILER=log
+```
+
+```ini title=".env untuk mengirim sungguhan"
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.example.com
+MAIL_PORT=587
+MAIL_USERNAME=nama
+MAIL_PASSWORD=rahasia
+MAIL_FROM_ADDRESS=toko@example.com
+MAIL_FROM_NAME="Nama Toko"
+```
+
+## Class email
+
+```php title="app/Mail/OrderCreated.php"
+use App\Models\Order;
+use Illuminate\Mail\Mailables\Attachment;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+
+public function __construct(public Order $order) {} // public: langsung terbaca di view
+
+public function envelope(): Envelope
+{
+    return new Envelope(subject: "Pesanan {$this->order->number}");
+}
+
+public function content(): Content
+{
+    return new Content(view: 'emails.order-created');
+}
+
+public function attachments(): array
+{
+    return [Attachment::fromPath(public_path('images/logo.png'))->as('logo.png')];
+}
+```
+
+<Explain title="Bagaimana $order sampai ke template?">
+
+`public Order $order` di `__construct` otomatis menjadi variabel `$order` di view. Tidak perlu dikirim lagi.
+
+- `envelope()`: judul email.
+- `content()`: file template-nya.
+- `attachments()`: lampiran. Kosongkan jadi `return [];` kalau tidak ada.
+
+</Explain>
+
+```blade title="resources/views/emails/order-created.blade.php"
+<h1>Terima kasih, {{ $order->user->name }}</h1>
+<p>Pesanan {{ $order->number }} sudah kami terima.</p>
+<p>Total: Rp {{ number_format($order->total, 0, ',', '.') }}</p>
+```
+
+## Kirim
+
+```php title="Di dalam job" from="app/Jobs/SendOrderEmail.php"
+use App\Mail\OrderCreated;
+use Illuminate\Support\Facades\Mail;
+
+Mail::to($this->order->user->email)->send(new OrderCreated($this->order));
+```
+
+Di controller, `$this->order` cukup ditulis `$order`. Supaya pengguna tidak menunggu, kirim lewat [antrean](/laravel/queue-schedule).
+
+## Ingat
+
+- Setelah mengubah `.env`, jalankan `php artisan config:clear`.
+- Gmail butuh App Password, bukan password akun biasa.
+- Cara ini butuh Laravel 9.35 ke atas. Sebelumnya semua ditulis di `build()`: `return $this->subject('...')->view('...');`

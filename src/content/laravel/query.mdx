@@ -1,0 +1,117 @@
+export const card = {
+	title: "Query sehari-hari",
+	summary: "Mencari, menyaring, mengurutkan, dan mengubah data dengan Eloquent.",
+	group: "Database",
+	keywords: ["query", "eloquent", "where", "find", "first", "get", "whereIn", "whereBetween", "orWhere", "tanggal", "update", "updateOrCreate", "pluck", "increment", "chunk", "null"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/eloquent#retrieving-models",
+};
+
+Semua contoh butuh `use App\Models\Product;` di atas file. Sesuaikan dengan modelmu.
+
+## Ambil satu data
+
+```php title="Satu data" from="tests/Feature/QueryTest.php"
+$product = Product::find($id); // null kalau tidak ada
+$product = Product::findOrFail($id); // 404 kalau tidak ada
+$product = Product::firstWhere('name', 'Kopi');
+$exists = Product::where('name', 'Kopi')->exists();
+$names = Product::orderBy('name')->pluck('name', 'id'); // [id => nama], pas untuk pilihan
+```
+
+<Explain title="find, first, get: hasilnya apa?">
+
+| Tulis | Hasilnya | Kalau tidak ada |
+| --- | --- | --- |
+| `find(5)` | Satu produk dengan id 5 | `null` |
+| `findOrFail(5)` | Satu produk dengan id 5 | Halaman 404 |
+| `first()` | Satu produk pertama | `null` |
+| `get()` | Kumpulan produk | Kumpulan kosong |
+
+Hasil `get()` adalah kumpulan, jadi `->name` di situ akan error. Pakai `foreach`, atau ganti jadi `first()`.
+
+`pluck('name', 'id')` menghasilkan `[1 => 'Kopi', 2 => 'Teh']`: yang pertama jadi isi, yang kedua jadi kunci.
+
+</Explain>
+
+## Saring
+
+```php title="Syarat" from="tests/Feature/QueryTest.php"
+$products = Product::where('stock', '>', 0)->where('price', '<=', 10000)->get();
+
+$products = Product::whereIn('name', ['Kopi', 'Roti'])->get();
+
+$products = Product::whereBetween('price', [10000, 20000])->get();
+
+$products = Product::whereNull('image')->get();
+
+$products = Product::where('stock', 0)->orWhere('price', '<', 10000)->get();
+
+$orders = Order::whereDate('ordered_on', '2027-01-05')->get();
+
+$orders = Order::whereYear('ordered_on', 2027)->whereMonth('ordered_on', 1)->get();
+
+$orders = Order::whereBetween('ordered_on', ['2027-01-01', '2027-01-31'])->get();
+```
+
+<Explain title="Cara membaca where">
+
+- `where('stock', '>', 0)`: kolom, tanda, nilai. Tanpa tanda berarti sama dengan: `where('stock', 0)`.
+- `where` berderet berarti **dan**. `orWhere` berarti **atau**.
+- `whereIn('name', ['Kopi', 'Roti'])`: namanya salah satu dari daftar itu.
+- `whereBetween('price', [10000, 20000])`: dari 10000 sampai 20000, kedua ujungnya ikut.
+- `whereNull('image')`: yang belum punya gambar. `where('image', null)` juga boleh, tapi `where('image', '')` beda.
+
+Mencampur dan dengan atau perlu dibungkus, lihat kartu [Pencarian dan pagination](/laravel/list-query).
+
+</Explain>
+
+## Simpan dan ubah
+
+```php title="Simpan dan ubah" from="tests/Feature/QueryTest.php"
+$category = Category::updateOrCreate(['name' => 'Minuman'], ['name' => 'Minuman Dingin']);
+
+Product::where('stock', 0)->update(['stock' => 20]); // banyak baris sekaligus
+
+$product->increment('stock', 5); // stok tambah 5
+$product->decrement('stock', 2); // stok kurang 2
+```
+
+<Explain title="Kerja updateOrCreate">
+
+Array pertama untuk **mencari**, array kedua untuk **mengisi**.
+
+- Ada kategori bernama Minuman: namanya diubah jadi Minuman Dingin.
+- Tidak ada: dibuat kategori baru, dari gabungan kedua array.
+
+`increment()` lebih aman dari `$product->stock + 5`, karena dihitung langsung di database.
+
+</Explain>
+
+```php title="Data besar: 200 baris setiap kali" from="tests/Feature/QueryTest.php"
+Product::chunkById(200, function ($products) use (&$seen) {
+    foreach ($products as $product) {
+        $seen++; // kerjakan sesuatu untuk setiap produk
+    }
+});
+```
+
+<Explain title="Untuk apa use (&$seen)?">
+
+Fungsi di PHP tidak bisa melihat variabel di luarnya. `use ($seen)` memasukkannya, dan tanda `&` membuat perubahannya terbawa keluar. Kalau tidak butuh variabel luar, hapus bagian `use (...)`.
+
+</Explain>
+
+## Lihat SQL-nya
+
+```bash
+php artisan tinker --execute 'echo App\Models\Product::where("stock", 0)->toSql();'
+```
+
+Di tengah kode, tulis `dd($products)` untuk berhenti dan melihat isinya.
+
+## Ingat
+
+- Query belum jalan sampai `get()`, `first()`, `count()`, `paginate()`, atau sejenisnya dipanggil.
+- `update()` lewat query tidak memicu `booted()` dan tidak melewati `$fillable`.
+- Membandingkan tanggal dengan jam: pakai `whereDate()`, karena `where('created_at', '2027-01-05')` hanya cocok dengan jam 00:00:00.

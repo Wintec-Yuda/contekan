@@ -1,0 +1,69 @@
+export const card = {
+	title: "Panggil API lain",
+	summary: "Ambil data dari layanan luar, dengan batas waktu, ulang otomatis, dan cache.",
+	group: "API",
+	keywords: ["http client", "panggil api", "guzzle", "curl", "timeout", "retry", "cache", "third party", "kurs", "json"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/http-client",
+};
+
+## Ambil data
+
+Tidak ada perintah artisan untuk ini. Buat folder dan filenya sendiri, dan jangan lupa `<?php` di baris pertama.
+
+```php title="app/Services/ExchangeRate.php"
+namespace App\Services;
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+
+class ExchangeRate
+{
+    public function toRupiah(string $currency): float
+    {
+        return Cache::remember("rate-{$currency}", now()->addHour(), function () use ($currency) {
+            $response = Http::timeout(5)
+                ->retry(2, 200) // ulangi kalau gagal, jeda 200 ms
+                ->acceptJson()
+                ->get(config('services.rates.url'), ['from' => $currency, 'to' => 'IDR']);
+
+            return (float) $response->throw()->json('rates.IDR');
+        });
+    }
+}
+```
+
+```php title="config/services.php"
+'rates' => [
+    'url' => env('RATES_URL', 'https://api.example.com/latest'),
+],
+```
+
+<Explain title="Arti setiap baris">
+
+- `Cache::remember(kunci, waktu, fungsi)`: kalau hasilnya masih tersimpan, pakai itu. Kalau tidak, jalankan fungsinya lalu simpan 1 jam.
+- `timeout(5)`: menyerah setelah 5 detik, supaya halaman tidak menggantung.
+- `retry(2, 200)`: dicoba paling banyak 2 kali, jeda 200 milidetik.
+- `get(alamat, [...])`: array-nya jadi `?from=USD&to=IDR`.
+- `throw()`: status 400 ke atas dianggap error.
+- `json('rates.IDR')`: ambil `IDR` di dalam `rates` dari jawaban `{"rates": {"IDR": 16000}}`.
+
+</Explain>
+
+Dipanggil dari controller dengan `(new ExchangeRate)->toRupiah('USD')`.
+
+## Bentuk lain
+
+| Kebutuhan | Tulis |
+| --- | --- |
+| Kirim JSON | `Http::post($url, ['name' => 'Kopi'])` |
+| Kirim seperti form | `Http::asForm()->post($url, $data)` |
+| Pakai token | `Http::withToken($token)->get($url)` |
+| Header sendiri | `Http::withHeaders(['X-Key' => $key])` |
+| Cek berhasil | `$response->successful()` |
+| Lihat status | `$response->status()` |
+
+## Ingat
+
+- Server tidak bisa dihubungi menghasilkan `ConnectionException`, status 400 ke atas dengan `throw()` menghasilkan `RequestException`. Tangkap keduanya kalau halamannya harus tetap tampil.
+- Kunci API disimpan di `.env`, dibaca lewat `config()`.

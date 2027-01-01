@@ -55,6 +55,13 @@ body {
 .card-body > * + * {
 	margin-top: 1rem;
 }
+.card-body .code-block + .explain,
+.card-body .explain + .explain {
+	margin-top: 0.5rem;
+}
+.explain-body > * + * {
+	margin-top: 0.75rem;
+}
 .card-body h2 {
 	margin-top: 2.5rem;
 	font-size: 1.25rem;

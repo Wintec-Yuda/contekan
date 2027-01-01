@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'rates' => [
+        'url' => env('RATES_URL', 'https://api.example.com/latest'),
+    ],
+
 ];

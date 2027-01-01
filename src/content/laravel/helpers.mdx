@@ -1,0 +1,99 @@
+export const card = {
+	title: "String, tanggal, collection",
+	summary: "Potongan PHP dan Laravel yang sering lupa: format tanggal, rupiah, slug, dan olah array.",
+	group: "Dasar",
+	keywords: ["string", "str", "slug", "tanggal", "date", "carbon", "format", "rupiah", "number_format", "collection", "map", "filter", "groupBy", "array", "explode", "implode", "php"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/helpers",
+};
+
+## Angka dan rupiah
+
+| Tulis | Hasil |
+| --- | --- |
+| `number_format(18000, 0, ',', '.')` | `18.000` |
+| `(int) preg_replace('/\D/', '', 'Rp 18.000')` | `18000` |
+| `str_pad(7, 4, '0', STR_PAD_LEFT)` | `0007` |
+| `ceil(5 / 2)` | `3`, dibulatkan ke atas |
+| `5 % 2` | `1`, sisa bagi |
+
+<Explain title="Empat isian number_format">
+
+Angkanya, jumlah angka di belakang koma, tanda desimal, lalu tanda ribuan. Untuk `18.000,50` tulis `number_format(18000.5, 2, ',', '.')`.
+
+</Explain>
+
+## Teks
+
+Perlu `use Illuminate\Support\Str;`.
+
+| Tulis | Hasil |
+| --- | --- |
+| `Str::slug('Kopi Susu Gula Aren')` | `kopi-susu-gula-aren` |
+| `Str::limit('Kopi Susu Gula Aren', 7)` | `Kopi Su...` |
+| `Str::title('kopi susu')` | `Kopi Susu` |
+| `Str::contains('kopi susu', 'susu')` | `true` |
+| `explode(',', 'a,b')` | `['a', 'b']` |
+| `implode(', ', ['a', 'b'])` | `a, b` |
+
+## Tanggal
+
+Perlu `use Carbon\Carbon;`. Contoh: `$date = Carbon::parse('2027-01-31 14:30');`
+
+| Tulis | Hasil |
+| --- | --- |
+| `now()` | Waktu sekarang |
+| `$date->format('d-m-Y H:i')` | `31-01-2027 14:30` |
+| `$date->locale('id')->translatedFormat('d F Y')` | `31 Januari 2027` |
+| `$date->copy()->addDays(7)` | 7 Februari 2027 |
+| `$date->copy()->addMonthNoOverflow()` | 28 Februari 2027 |
+| `$date->copy()->startOfMonth()` | 1 Januari 2027 |
+| `Carbon::createFromFormat('d/m/Y', '31/01/2027')` | Membaca format Indonesia |
+| `Carbon::parse('2027-01-01')->diffInDays('2027-01-31')` | `30` |
+| `$date->isBefore('2027-02-01')` | `true` |
+
+<Explain title="Kenapa ada copy()?">
+
+`addDays()` mengubah `$date` itu sendiri, bukan membuat yang baru. Tanpa `copy()`, `$date` ikut bergeser.
+
+Huruf di `format()`: `d` tanggal, `m` bulan angka, `F` nama bulan, `Y` tahun 4 angka, `H` jam 24, `i` menit. Menit itu `i`, bukan `m`.
+
+</Explain>
+
+## Collection
+
+```php title="Data contoh" from="tests/Feature/HelperTest.php"
+$items = collect([
+    ['name' => 'Kopi', 'type' => 'Minuman', 'price' => 18000],
+    ['name' => 'Teh', 'type' => 'Minuman', 'price' => 8000],
+    ['name' => 'Roti', 'type' => 'Makanan', 'price' => 15000],
+]);
+```
+
+| Tulis | Hasil |
+| --- | --- |
+| `$items->pluck('name')` | Kopi, Teh, Roti |
+| `$items->where('price', '>', 10000)` | Kopi dan Roti |
+| `$items->sortBy('price')` | Teh, Roti, Kopi |
+| `$items->sum('price')` | `41000` |
+| `$items->groupBy('type')->map->sum('price')` | Minuman 26000, Makanan 15000 |
+| `$items->map(fn ($item) => strtoupper($item['name']))` | KOPI, TEH, ROTI |
+| `$items->firstWhere('price', 18000)` | Data Kopi |
+| `$items->reject(fn ($item) => $item['name'] === 'Kopi')` | Selain Kopi |
+
+<Explain title="map, where, dan groupBy bedanya apa?">
+
+- `map`: **ubah** setiap isi. Jumlahnya tetap 3.
+- `where`, `filter`, `reject`: **saring**. Jumlahnya bisa berkurang.
+- `groupBy`: **kelompokkan**. Hasilnya kumpulan per jenis.
+
+`fn ($item) => ...` adalah fungsi singkat: setiap isi masuk sebagai `$item`, yang di kanan `=>` jadi hasilnya.
+
+Hasil `get()` dari query juga collection, jadi semua ini bisa dipakai di sana.
+
+</Explain>
+
+## Ingat
+
+- Setelah `where`, `filter`, atau `reject`, nomor urutnya bolong. Tambahkan `->values()` sebelum dijadikan JSON.
+- Menyaring ribuan baris lebih baik di query daripada di collection.

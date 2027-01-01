@@ -1,0 +1,120 @@
+export const card = {
+	title: "Laporan: total dan group by",
+	summary: "Jumlah, rata-rata, total per kategori, dan pendapatan per bulan.",
+	group: "Database",
+	keywords: ["laporan", "report", "total", "sum", "count", "avg", "group by", "join", "having", "per bulan", "rekap", "grafik", "dashboard", "raw", "sql"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/queries#aggregates",
+};
+
+Semua contoh butuh `use App\Models\Product;` di atas file. Sesuaikan dengan modelmu.
+
+## Satu angka
+
+```php title="Jumlah, total, rata-rata, tertinggi" from="tests/Feature/QueryTest.php"
+$count = Product::count();
+$total = Order::whereYear('ordered_on', 2027)->sum('total');
+$average = Product::avg('price');
+$highest = Product::max('price');
+```
+
+## Total per kategori
+
+```php title="Kategori tanpa produk tetap muncul" from="tests/Feature/QueryTest.php"
+$rows = Category::query()
+    ->leftJoin('products', 'products.category_id', '=', 'categories.id')
+    ->groupBy('categories.id', 'categories.name')
+    ->select('categories.name')
+    ->selectRaw('COUNT(products.id) AS product_count')
+    ->selectRaw('COALESCE(SUM(products.stock * products.price), 0) AS stock_value')
+    ->orderByDesc('stock_value')
+    ->get();
+```
+
+<Explain title="Cara membaca query ini">
+
+Data produknya:
+
+| Kategori | Produk | Harga | Stok |
+| --- | --- | --- | --- |
+| Minuman | Kopi | 18000 | 5 |
+| Minuman | Teh | 8000 | 10 |
+| Makanan | Roti | 15000 | 0 |
+
+Hasilnya satu baris per kategori:
+
+| name | product_count | stock_value |
+| --- | --- | --- |
+| Minuman | 2 | 170000 |
+| Makanan | 1 | 0 |
+| Kosong | 0 | 0 |
+
+- `leftJoin`: sambungkan produk ke kategorinya. Kategori tanpa produk tetap ikut. Dengan `join`, kategori itu hilang.
+- `groupBy`: gabungkan baris dengan kategori yang sama jadi satu.
+- `SUM(stock * price)`: kalikan di setiap baris, lalu jumlahkan. Minuman: 5 × 18000 + 10 × 8000.
+- `COALESCE(..., 0)`: kalau hasilnya kosong, pakai 0.
+- `AS stock_value`: nama hasilnya, dibaca dengan `$row->stock_value`.
+
+</Explain>
+
+```php title="Hanya yang total stoknya di atas 10" from="tests/Feature/QueryTest.php"
+$rows = Category::query()
+    ->join('products', 'products.category_id', '=', 'categories.id')
+    ->groupBy('categories.id', 'categories.name')
+    ->select('categories.name')
+    ->selectRaw('SUM(products.stock) AS total_stock')
+    ->havingRaw('SUM(products.stock) > ?', [10])
+    ->get();
+```
+
+<Explain title="Apa beda where dan having?">
+
+- `where`: menyaring baris **sebelum** digabung, misalnya produk yang masih aktif.
+- `having`: menyaring hasil **setelah** digabung, misalnya total di atas 10.
+
+Tanda `?` diisi dari array di belakangnya. Jangan menempel nilai langsung ke teks SQL, karena bisa disusupi (SQL injection).
+
+</Explain>
+
+## Pendapatan per bulan
+
+```php title="Lengkap 12 bulan, yang kosong jadi 0" from="tests/Feature/QueryTest.php"
+$rows = Order::query()
+    ->whereYear('ordered_on', 2027)
+    ->selectRaw('MONTH(ordered_on) AS month, COUNT(*) AS order_count, SUM(total) AS income')
+    ->groupByRaw('MONTH(ordered_on)')
+    ->orderBy('month')
+    ->get()
+    ->keyBy('month');
+
+$report = collect(range(1, 12))->map(fn ($month) => [
+    'month' => $month,
+    'income' => (int) ($rows[$month]->income ?? 0),
+]);
+```
+
+<Explain title="Kenapa ada dua langkah?">
+
+Database hanya mengembalikan bulan yang punya pesanan. Untuk tabel atau grafik biasanya perlu 12 bulan lengkap.
+
+1. Query pertama: satu baris per bulan. `MONTH(ordered_on)` mengambil angka bulannya, 1 sampai 12.
+2. `keyBy('month')`: supaya bisa dipanggil `$rows[1]` untuk Januari.
+3. `range(1, 12)` lalu `map`: buat 12 baris. Bulan yang tidak ada diisi 0 lewat `?? 0`.
+
+`MONTH()` hanya ada di MySQL. Di PostgreSQL: `EXTRACT(MONTH FROM ordered_on)`.
+
+</Explain>
+
+## SQL biasa
+
+```php title="Kalau lebih cepat ditulis langsung" from="tests/Feature/QueryTest.php"
+$rows = DB::select('SELECT name, price FROM products WHERE price > ? ORDER BY price DESC', [10000]);
+```
+
+Perlu `use Illuminate\Support\Facades\DB;`. Hasilnya array berisi object, dibaca dengan `$row->name`.
+
+## Ingat
+
+- Error `isn't in GROUP BY` berarti ada kolom di `select` yang belum ada di `groupBy`.
+- Kolom yang namanya sama di dua tabel harus ditulis lengkap: `products.id`, bukan `id`.
+- Hanya butuh jumlah relasi? `withCount` dan `withSum` di kartu [One to Many](/laravel/one-to-many) lebih singkat.

@@ -3,7 +3,7 @@ export const card = {
 	summary: "Daftar dengan pencarian, filter, urutan, dan halaman. Filternya bisa dipakai ulang di PDF dan Excel.",
 	group: "Fitur",
 	keywords: ["pencarian", "search", "cari", "filter", "sort", "urutkan", "pagination", "halaman", "tabel", "daftar"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://laravel.com/docs/13.x/pagination",
 };
 
@@ -23,6 +23,17 @@ public function scopeFilter(Builder $query, array $filters): void
         ->when($filters['category_id'] ?? null, fn ($query, $id) => $query->where('category_id', $id));
 }
 ```
+
+<Explain title="Cara membaca scopeFilter">
+
+- Method berawalan `scope` dipanggil tanpa kata itu: `scopeFilter` jadi `Product::filter([...])`.
+- `when(nilai, fungsi)`: fungsinya hanya jalan kalau nilainya ada. Jadi filter yang kosong dilewati.
+- `"%{$search}%"`: tanda `%` berarti "teks apa saja". `%kopi%` cocok dengan "Es Kopi Susu".
+- `orWhereHas('category', ...)`: atau nama kategorinya yang cocok.
+
+Contoh: `Product::filter(['search' => 'kopi', 'category_id' => 2])` mencari "kopi" di kategori 2 saja.
+
+</Explain>
 
 ## Controller
 
@@ -45,6 +56,14 @@ public function index(Request $request)
     return view('products.index', ['products' => $products, 'categories' => Category::orderBy('name')->get()]);
 }
 ```
+
+<Explain title="Kerja paginate dan pengurutan">
+
+- `paginate(10)`: 10 baris per halaman. Nomor halamannya dibaca sendiri dari `?page=2`.
+- `in_array(..., true) ? ... : 'created_at'`: hanya tiga kolom itu yang boleh dipakai mengurutkan. Selain itu pakai tanggal dibuat.
+- `$request->only([...])`: ambil dua input itu saja dari alamat, hasilnya array untuk `filter()`.
+
+</Explain>
 
 ## Tampilan
 
@@ -102,6 +121,14 @@ public function index(Request $request)
     {{ $products->links() }}
 </x-layout>
 ```
+
+<Explain title="Nomor urut dan tautan urutan">
+
+- `$products->firstItem() + $loop->index`: halaman 2 mulai dari nomor 11, bukan 1 lagi. `firstItem()` adalah nomor baris pertama di halaman itu, `$loop->index` mulai dari 0.
+- `fullUrlWithQuery([...])`: alamat sekarang ditambah `sort` dan `direction`, tanpa menghilangkan pencarian.
+- `@forelse` dan `@empty`: perulangan yang punya tampilan saat datanya kosong.
+
+</Explain>
 
 `<x-layout>` ada di kartu [Blade](/laravel/blade).
 

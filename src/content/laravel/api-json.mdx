@@ -1,0 +1,162 @@
+export const card = {
+	title: "API JSON",
+	summary: "Endpoint tambah, lihat, ubah, hapus, dengan bentuk respons dan status yang rapi.",
+	group: "API",
+	keywords: ["api", "json", "rest", "endpoint", "apiResource", "resource", "status code", "404", "422", "postman", "respons"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/eloquent-resources",
+};
+
+## Siapkan
+
+```bash
+# Laravel 11 ke atas: routes/api.php belum ada, buat dulu
+php artisan install:api
+
+php artisan make:controller Api/ProductController --api
+php artisan make:resource ProductResource
+```
+
+Di Laravel 9 dan 10, lewati `install:api`. File `routes/api.php` sudah ada.
+
+```php title="routes/api.php"
+use App\Http\Controllers\Api\ProductController;
+
+Route::apiResource('products', ProductController::class);
+```
+
+<Explain title="Alamatnya jadi apa?">
+
+Semua route di file ini otomatis diawali `/api`.
+
+| Method | Alamat | Fungsi | Status berhasil |
+| --- | --- | --- | --- |
+| GET | /api/products | index | 200 |
+| POST | /api/products | store | 201 |
+| GET | /api/products/5 | show | 200 |
+| PUT | /api/products/5 | update | 200 |
+| DELETE | /api/products/5 | destroy | 204 |
+
+Kalau route web juga punya `products`, namanya bentrok. Bungkus yang di sini dengan `Route::name('api.')->group(...)`.
+
+</Explain>
+
+## Bentuk respons
+
+```php title="app/Http/Resources/ProductResource.php"
+public function toArray($request): array
+{
+    return [
+        'id' => $this->id,
+        'name' => $this->name,
+        'price' => $this->price,
+        'stock' => $this->stock,
+        'category' => $this->whenLoaded('category', fn () => $this->category->name),
+        'created_at' => $this->created_at->toIso8601String(),
+    ];
+}
+```
+
+<Explain title="Kenapa tidak langsung return $product?">
+
+Boleh untuk yang sederhana, tapi semua kolom ikut terkirim. Resource memilih kolom mana yang keluar dan namanya apa.
+
+`whenLoaded('category', ...)`: nama kategori hanya ikut kalau controller memanggil `with('category')` atau `load('category')`.
+
+Hasilnya dibungkus `data`: `{"data": {"id": 1, "name": "Kopi"}}`.
+
+</Explain>
+
+## Controller
+
+```php title="app/Http/Controllers/Api/ProductController.php"
+use App\Http\Requests\ProductRequest;
+use App\Http\Resources\ProductResource;
+use App\Models\Product;
+
+public function index(Request $request)
+{
+    $products = Product::with('category')
+        ->filter($request->only(['search', 'category_id']))
+        ->latest('id')
+        ->paginate(10);
+
+    return ProductResource::collection($products); // data, links, meta
+}
+
+public function store(ProductRequest $request)
+{
+    $product = Product::create($request->validated());
+
+    return (new ProductResource($product))->response()->setStatusCode(201);
+}
+
+public function show(Product $product)
+{
+    return new ProductResource($product->load('category'));
+}
+
+public function update(ProductRequest $request, Product $product)
+{
+    $product->update($request->validated());
+
+    return new ProductResource($product);
+}
+
+public function destroy(Product $product)
+{
+    $product->delete();
+
+    return response()->noContent(); // 204
+}
+```
+
+`ProductRequest` ada di kartu [Validasi](/laravel/validation), `filter()` di kartu [Pencarian dan pagination](/laravel/list-query).
+
+## Error selalu JSON
+
+Laravel 13 sudah membawa ini. Di Laravel 11 dan 12, ganti `withExceptions` yang masih kosong:
+
+```php title="bootstrap/app.php"
+use Illuminate\Http\Request;
+
+->withExceptions(function (Exceptions $exceptions): void {
+    $exceptions->shouldRenderJsonWhen(
+        fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+    );
+})
+```
+
+<Explain title="Laravel 9 dan 10">
+
+Lewati kode di atas. Cukup kirim header `Accept: application/json` dari Postman atau JavaScript, lalu error-nya jadi JSON.
+
+</Explain>
+
+## Coba
+
+```bash
+curl http://127.0.0.1:8000/api/products -H 'Accept: application/json'
+
+curl -X POST http://127.0.0.1:8000/api/products \
+  -H 'Accept: application/json' -H 'Content-Type: application/json' \
+  -d '{"category_id": 1, "name": "Kopi", "price": 18000, "stock": 5}'
+```
+
+## Status yang sering dipakai
+
+| Status | Artinya |
+| --- | --- |
+| 200 | Berhasil |
+| 201 | Data baru dibuat |
+| 204 | Berhasil, tanpa isi |
+| 401 | Belum login atau token salah |
+| 403 | Sudah login tapi tidak berhak |
+| 404 | Tidak ditemukan |
+| 422 | Validasi gagal |
+| 500 | Error di kode server |
+
+## Ingat
+
+- Error validasi malah pindah ke halaman HTML? Header `Accept: application/json` belum dikirim.
+- Jawaban buatan sendiri: `return response()->json(['message' => 'Stok habis.'], 422);`

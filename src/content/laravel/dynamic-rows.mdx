@@ -1,0 +1,123 @@
+export const card = {
+	title: "Form dengan baris dinamis",
+	summary: "Tambah dan hapus baris barang, total terhitung langsung, isi tidak hilang saat validasi gagal.",
+	group: "Tampilan",
+	keywords: ["baris dinamis", "dynamic form", "tambah baris", "hapus baris", "javascript", "invoice", "pesanan", "total otomatis", "array input", "master detail"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/validation#validating-arrays",
+};
+
+## Controller
+
+```php title="app/Http/Controllers/OrderController.php"
+use App\Models\Product;
+
+public function create()
+{
+    return view('orders.create', ['products' => Product::orderBy('name')->get()]);
+}
+```
+
+Isi `store()` dan route-nya ada di kartu [Transaksi dan kunci stok](/laravel/transaction).
+
+## Tampilan
+
+```blade title="resources/views/orders/create.blade.php"
+<x-layout title="Pesanan baru">
+    @if ($errors->any())
+        <ul role="alert">
+            @foreach ($errors->all() as $message)
+                <li>{{ $message }}</li>
+            @endforeach
+        </ul>
+    @endif
+
+    <form method="POST" action="{{ route('orders.store') }}">
+        @csrf
+        <div id="rows"></div>
+        <button type="button" id="add-row">Tambah baris</button>
+        <p>Total: <strong id="total">Rp 0</strong></p>
+        <button>Simpan</button>
+    </form>
+
+    <template id="row-template">
+        <div class="row">
+            <select name="items[__INDEX__][product_id]" aria-label="Produk">
+                <option value="" data-price="0">Pilih produk</option>
+                @foreach ($products as $product)
+                    <option value="{{ $product->id }}" data-price="{{ $product->price }}">{{ $product->name }}</option>
+                @endforeach
+            </select>
+            <input type="number" name="items[__INDEX__][quantity]" value="1" min="1" aria-label="Jumlah">
+            <button type="button" class="remove-row">Hapus</button>
+        </div>
+    </template>
+
+    @push('scripts')
+        <script>
+            const rows = document.querySelector('#rows');
+            const template = document.querySelector('#row-template');
+            let index = 0;
+
+            function addRow(item = {}) {
+                rows.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__INDEX__', index++));
+                const row = rows.lastElementChild;
+                if (item.product_id) row.querySelector('select').value = item.product_id;
+                if (item.quantity) row.querySelector('input').value = item.quantity;
+                updateTotal();
+            }
+
+            function updateTotal() {
+                let total = 0;
+                rows.querySelectorAll('.row').forEach((row) => {
+                    const price = Number(row.querySelector('select').selectedOptions[0].dataset.price);
+                    total += price * Number(row.querySelector('input').value);
+                });
+                document.querySelector('#total').textContent = 'Rp ' + total.toLocaleString('id-ID');
+            }
+
+            document.querySelector('#add-row').addEventListener('click', () => addRow());
+            rows.addEventListener('input', updateTotal);
+            rows.addEventListener('click', (event) => {
+                if (!event.target.matches('.remove-row')) return;
+                event.target.closest('.row').remove();
+                updateTotal();
+            });
+
+            // isi lama muncul lagi kalau validasi gagal
+            const oldItems = Object.values(@js(old('items', [])));
+            oldItems.length ? oldItems.forEach((item) => addRow(item)) : addRow();
+        </script>
+    @endpush
+</x-layout>
+```
+
+`<x-layout>` ada di kartu [Blade](/laravel/blade).
+
+<Explain title="Apa yang dikirim ke server?">
+
+Nama input `items[0][product_id]` dan `items[0][quantity]` berarti "baris 0". Dua baris barang sampai di controller sebagai:
+
+| Baris | product_id | quantity |
+| --- | --- | --- |
+| `items[0]` | 3 | 2 |
+| `items[1]` | 7 | 1 |
+
+Dibaca dengan `foreach ($data['items'] as $item)`, lalu `$item['product_id']`.
+
+</Explain>
+
+<Explain title="Kerja template dan __INDEX__">
+
+- `<template>`: contoh satu baris yang tidak tampil di halaman.
+- `__INDEX__`: penanda buatan sendiri, diganti 0, 1, 2, dan seterusnya setiap baris ditambah. Tanpa nomor berbeda, isi baris saling menimpa.
+- `data-price`: harga dititipkan di pilihan, supaya JavaScript bisa menghitung total.
+- Satu `addEventListener` di `#rows` berlaku juga untuk baris yang baru ditambah.
+- `@js(old('items', []))`: isi terakhir dari server diubah jadi data JavaScript, lalu barisnya dibuat ulang.
+
+</Explain>
+
+## Ingat
+
+- Total di layar hanya untuk dilihat. Yang disimpan dihitung ulang di server.
+- Nomor baris tidak harus urut. Kalau baris 1 dihapus, 0 dan 2 tetap terbaca.

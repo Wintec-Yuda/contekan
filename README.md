@@ -15,7 +15,11 @@ npm run dev # http://localhost:4200
 2. Buat `src/content/<framework>/<topic>.mdx`, diawali `export const card = { ... }`. Contoh: `src/content/laravel/many-to-many.mdx`. Kartu langsung muncul, tidak ada daftar lain yang perlu diubah.
 3. Pakai nama topic yang sama di semua framework untuk kebutuhan yang sama.
 
-Setiap blok kode selain `bash` dan `ini` wajib punya `title="alamat/file"`. Kalau judulnya bukan alamat file, tambahkan `from="alamat/file"`. `npm run check:cards` mencocokkannya dengan project contoh, dan ikut berjalan saat build.
+Setiap blok kode selain `bash` dan `ini` wajib punya `title="alamat/file"`. Kalau judulnya bukan alamat file, tambahkan `from="alamat/file"`. Kode khusus versi lama diberi `version="9"` dan tidak dicek.
+
+Kode yang tidak langsung jelas diberi `<Explain title="pertanyaannya">` tepat di bawahnya.
+
+`npm run check:cards` mencocokkannya dengan project contoh, dan ikut berjalan saat build.
 
 ## Pemeriksaan
 

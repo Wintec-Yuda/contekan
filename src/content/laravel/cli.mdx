@@ -3,7 +3,7 @@ export const card = {
 	summary: "Dari membuat project sampai melihat isi database, yang sering dipakai saja.",
 	group: "Dasar",
 	keywords: ["cli", "artisan", "perintah", "command", "install", "buat project", "serve", "tinker", "cache", "env"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://laravel.com/docs/13.x/artisan",
 };
 
@@ -34,6 +34,18 @@ php artisan migrate --seed
 php artisan storage:link
 ```
 
+<Explain title="Satu per satu, untuk apa?">
+
+1. `composer install`: unduh package ke folder `vendor`.
+2. `cp .env.example .env`: buat file pengaturan. Isi dulu nama database dan password-nya.
+3. `key:generate`: isi `APP_KEY`, wajib untuk sesi dan login.
+4. `migrate --seed`: buat tabel dan isi data awal.
+5. `storage:link`: supaya gambar yang diunggah bisa dibuka.
+
+Kalau ada `package.json`, jalankan juga `npm install` dan `npm run dev`.
+
+</Explain>
+
 ## Buat file
 
 ```bash
@@ -48,6 +60,14 @@ php artisan make:middleware EnsureRole
 php artisan make:component Alert
 php artisan make:test ProductTest
 ```
+
+<Explain title="Huruf -mfsc itu apa?">
+
+`m` migration, `f` factory, `s` seeder, `c` controller. Boleh dipakai sebagian, misalnya `-m` saja. Kalau mau semuanya: `-a`.
+
+Nama model tunggal dan berhuruf besar (`Product`), nama tabelnya jamak (`products`).
+
+</Explain>
 
 ## Cek
 

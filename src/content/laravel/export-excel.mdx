@@ -3,7 +3,7 @@ export const card = {
 	summary: "Unduh data ke file .xlsx, dengan filter yang sama seperti daftarnya.",
 	group: "Fitur",
 	keywords: ["excel", "xlsx", "csv", "export", "ekspor", "unduh", "download", "laporan", "spreadsheet", "maatwebsite"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://docs.laravel-excel.com/4.x/exports/",
 };
 
@@ -14,6 +14,14 @@ composer require maatwebsite/excel
 php artisan make:export ProductsExport --model=Product
 php artisan make:controller ProductReportController
 ```
+
+<Explain title="Di Laravel 9 versi berapa?">
+
+Perintah yang sama memasang versi 3.1, dan kode di kartu ini jalan tanpa diubah.
+
+Kalau composer menolak karena peringatan keamanan, tambahkan `--no-blocking` di akhir perintah. Cukup untuk tes di laptop, jangan untuk server.
+
+</Explain>
 
 ## Class export
 
@@ -64,6 +72,22 @@ class ProductsExport extends StringValueBinder implements FromQuery, ShouldAutoS
 }
 ```
 
+<Explain title="Arti setiap nama di implements">
+
+| Nama | Artinya | Method yang diisi |
+| --- | --- | --- |
+| `FromQuery` | Datanya dari query | `query()` |
+| `WithHeadings` | Ada baris judul | `headings()` |
+| `WithMapping` | Atur isi setiap baris | `map()` |
+| `WithColumnFormatting` | Format angka | `columnFormats()` |
+| `ShouldAutoSize` | Lebar kolom menyesuaikan | tidak ada |
+
+Urutan isi `map()` harus sama dengan `headings()`. `'C' => '#,##0'` berarti kolom C memakai pemisah ribuan.
+
+Yang paling sederhana cukup tiga yang pertama.
+
+</Explain>
+
 ## Controller
 
 ```php title="app/Http/Controllers/ProductReportController.php"
@@ -94,4 +118,4 @@ Route::get('/reports/products/excel', [ProductReportController::class, 'excel'])
 
 - Tanpa `WithStrictNullComparison`, angka 0 jadi sel kosong.
 - Tanpa `StringValueBinder`, nomor `+62812...` kehilangan tanda `+`, dan teks yang diawali `=` dijalankan sebagai rumus.
-- Versi 4 butuh Laravel 12 dan PHP 8.3 ke atas. Di Laravel lama yang terpasang versi 3.1, dan method-nya belum wajib memakai tipe.
+- Versi 4 butuh Laravel 12 dan PHP 8.3 ke atas. Di Laravel lama yang terpasang versi 3.1.

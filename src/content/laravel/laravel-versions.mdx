@@ -1,0 +1,66 @@
+export const card = {
+	title: "Beda Laravel 9 dan yang baru",
+	summary: "Cek versinya dulu, lalu lihat apa yang ditulis di tempat berbeda.",
+	group: "Dasar",
+	keywords: ["versi", "laravel 9", "laravel 10", "laravel 11", "kernel", "bootstrap app", "perbedaan", "upgrade", "version"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/9.x",
+};
+
+## Cek versi
+
+```bash
+php artisan --version
+php -v
+```
+
+Kode di semua kartu sudah dicoba di Laravel 9 dan 13. Yang berbeda hanya ini:
+
+## Tempat yang berbeda
+
+| Kebutuhan | Laravel 9 dan 10 | Laravel 11 ke atas |
+| --- | --- | --- |
+| Alias middleware | `app/Http/Kernel.php` | `bootstrap/app.php` |
+| Jadwal | `app/Console/Kernel.php` | `routes/console.php` |
+| Route API | `routes/api.php` sudah ada | `php artisan install:api` dulu |
+| Tabel antrean | `php artisan queue:table` dulu | Sudah ada |
+| Provider | `config/app.php` | `bootstrap/providers.php` |
+| `change()` di migration | Butuh `doctrine/dbal` | Langsung bisa |
+
+## Perilaku yang berbeda
+
+| Hal | Laravel 9 | Yang baru |
+| --- | --- | --- |
+| Password di model User | Acak sendiri dengan `Hash::make()` | Otomatis lewat cast `hashed`, sejak 10 |
+| Error data kembar | `QueryException` | `UniqueConstraintViolationException`, sejak 10 |
+| Database bawaan `.env` | MySQL | SQLite, sejak 11 |
+| Excel dari `maatwebsite/excel` | Versi 3.1 | Versi 4 untuk Laravel 12 ke atas |
+
+## Middleware di Laravel 9
+
+```php title="app/Http/Kernel.php" version="9"
+protected $routeMiddleware = [ // di Laravel 10 namanya $middlewareAliases
+    'role' => \App\Http\Middleware\EnsureRole::class,
+    // baris lain biarkan
+];
+```
+
+## Package untuk change() di Laravel 9
+
+```bash
+composer require "doctrine/dbal:^3.0" "carbonphp/carbon-doctrine-types:^2.0"
+```
+
+<Explain title="Kenapa dua nama package?">
+
+`composer require doctrine/dbal` tanpa versi memasang versi 4, lalu **semua** perintah artisan gagal dengan "Declaration of ... must be compatible".
+
+Versi 3 saja ditolak karena bentrok dengan `carbon-doctrine-types` versi baru. Menulis keduanya membuat composer memilih pasangan yang cocok.
+
+</Explain>
+
+## Ingat
+
+- Composer menolak karena peringatan keamanan di Laravel lama: tambahkan `--no-blocking`. Cukup untuk tes di laptop, jangan untuk server.
+- Dokumentasi resmi punya pilihan versi. Pastikan alamatnya `/docs/9.x/`, bukan versi terbaru.
+- Jangan menaikkan versi Laravel di tengah tes.

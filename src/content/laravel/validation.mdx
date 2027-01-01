@@ -3,7 +3,7 @@ export const card = {
 	summary: "Aturan input di satu tempat, dengan pesan error berbahasa Indonesia.",
 	group: "Dasar",
 	keywords: ["validasi", "validation", "form request", "rules", "pesan error", "unique", "required", "rupiah"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://laravel.com/docs/13.x/validation",
 };
 
@@ -54,6 +54,16 @@ public function attributes(): array
 }
 ```
 
+<Explain title="Arti setiap aturan">
+
+- `exists:categories,id`: nilainya harus ada di kolom `id` tabel `categories`.
+- `Rule::unique('products')->ignore(...)`: nama tidak boleh kembar, kecuali dengan produk yang sedang diubah.
+- `max:100`: untuk `string` berarti 100 karakter, untuk `integer` berarti nilai 100, untuk file berarti 100 KB.
+- `prepareForValidation()`: merapikan input sebelum dicek.
+- `:attribute` diganti nama kolom dari `attributes()`. Jadi `name` tampil sebagai "Nama wajib diisi."
+
+</Explain>
+
 ## Pakai di controller
 
 Kalau tidak lolos, pengguna otomatis kembali ke form. Permintaan JSON mendapat status 422.
@@ -88,6 +98,13 @@ $credentials = $request->validate([
     <p role="alert">{{ $message }}</p>
 @enderror
 ```
+
+<Explain title="Kerja old() dan @error">
+
+- `old($name, $value)`: isi yang terakhir diketik muncul lagi setelah validasi gagal, jadi pengguna tidak mengulang dari awal.
+- `@error($name)`: hanya tampil kalau kolom itu bermasalah. Di dalamnya, `$message` berisi pesannya.
+
+</Explain>
 
 ## Aturan yang sering dipakai
 

@@ -20,15 +20,22 @@ Tahap 1 dikerjakan dulu, tahap 2 setelah tahap 1 terasa enak dipakai. Tanda - be
 | export-pdf       | Download dan tampil di browser                               | selesai | 1      | 1  |
 | export-excel     | Download dengan filter yang sama seperti daftarnya           | selesai | 1      | 1  |
 | blade            | Layout, komponen, form, tampilkan error                      | selesai | -      | -  |
-| transaction      | Simpan ke beberapa tabel, batal semua kalau gagal, kunci stok | 2       | 2      | 2  |
-| report-query     | Total, jumlah per bulan, join, group by                      | 2       | 2      | 2  |
-| api-json         | Bentuk respons, status code, format error                    | 2       | 2      | 2  |
-| api-token        | Login API dengan token: Sanctum atau JWT                     | 2       | 2      | 2  |
-| import-excel     | Baca file, validasi per baris, laporkan yang gagal           | 2       | 2      | 2  |
-| send-email       | Template email dan lampiran                                  | 2       | 2      | 2  |
-| queue-schedule   | Kerjaan di belakang layar dan jadwal harian                  | 2       | 2      | 2  |
-| call-api         | Panggil API lain, timeout, tangani gagal                     | 2       | 2      | 2  |
-| testing          | Tes endpoint dan database                                    | 2       | 2      | 2  |
+| transaction      | Simpan ke beberapa tabel, batal semua kalau gagal, kunci stok | selesai | 2      | 2  |
+| report-query     | Total, jumlah per bulan, join, group by                      | selesai | 2      | 2  |
+| api-json         | Bentuk respons, status code, format error                    | selesai | 2      | 2  |
+| api-token        | Login API dengan token: Sanctum atau JWT                     | selesai | 2      | 2  |
+| import-excel     | Baca file, validasi per baris, laporkan yang gagal           | selesai | 2      | 2  |
+| send-email       | Template email dan lampiran                                  | selesai | 2      | 2  |
+| queue-schedule   | Kerjaan di belakang layar dan jadwal harian                  | selesai | 2      | 2  |
+| call-api         | Panggil API lain, timeout, tangani gagal                     | selesai | 2      | 2  |
+| testing          | Tes endpoint dan database                                    | selesai | 2      | 2  |
+| query            | Cari, saring, ubah data                                      | selesai | 2      | 2  |
+| soft-delete      | Hapus sementara, kembalikan                                  | selesai | 2      | 2  |
+| helpers          | Format tanggal, rupiah, teks, olah array                     | selesai | 2      | 2  |
+| common-errors    | Pesan error, penyebab, perbaikan                             | selesai | 2      | 2  |
+| dynamic-rows     | Form dengan baris barang yang bisa ditambah                  | selesai | -      | -  |
+| fetch-ajax       | Dropdown bertingkat, kirim JSON dari JavaScript              | selesai | -      | -  |
+| laravel-versions | Beda Laravel 9 dan yang baru                                 | selesai | -      | -  |
 | deploy           | Perintah saat rilis, cache, izin folder                      | 2       | 2      | 2  |
 
 ## Frontend

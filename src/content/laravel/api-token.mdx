@@ -1,0 +1,102 @@
+export const card = {
+	title: "Login API dengan token",
+	summary: "Login mendapat token, lalu token dikirim di setiap permintaan. Memakai Sanctum.",
+	group: "API",
+	keywords: ["token", "sanctum", "bearer", "login api", "authorization", "auth api", "jwt", "mobile", "personal access token"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/sanctum#api-token-authentication",
+};
+
+## Siapkan
+
+```bash
+# Laravel 11 ke atas. Di Laravel 9 dan 10 sudah terpasang
+php artisan install:api
+
+php artisan make:controller Api/TokenController
+```
+
+```php title="app/Models/User.php"
+use Laravel\Sanctum\HasApiTokens;
+
+use HasApiTokens, HasFactory, Notifiable;
+```
+
+Baris pertama di atas class, baris kedua di dalam class.
+
+## Login dan logout
+
+```php title="app/Http/Controllers/Api/TokenController.php"
+use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+
+public function store(Request $request)
+{
+    $data = $request->validate([
+        'email' => ['required', 'email'],
+        'password' => ['required', 'string'],
+    ]);
+
+    $user = User::where('email', $data['email'])->first();
+
+    if (! $user || ! Hash::check($data['password'], $user->password)) {
+        return response()->json(['message' => 'Email atau password salah.'], 401);
+    }
+
+    return response()->json(['token' => $user->createToken('api')->plainTextToken]);
+}
+
+public function destroy(Request $request)
+{
+    $request->user()->currentAccessToken()->delete();
+
+    return response()->noContent();
+}
+```
+
+<Explain title="Kenapa tidak memakai Auth::attempt?">
+
+`Auth::attempt` membuat sesi untuk browser. API tidak memakai sesi, jadi password dicek sendiri:
+
+- `Hash::check('yang diketik', $user->password)`: cocokkan dengan yang teracak di database.
+- `createToken('api')`: buat token baru. `'api'` hanya nama untuk dikenali.
+- `plainTextToken`: teks token yang dikirim ke pengguna. Hanya bisa dilihat sekali ini, di database tersimpan teracak.
+
+</Explain>
+
+## Route yang dilindungi
+
+```php title="routes/api.php"
+use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\TokenController;
+
+Route::post('/login', [TokenController::class, 'store'])->middleware('throttle:5,1');
+
+Route::middleware('auth:sanctum')->name('api.')->group(function () {
+    Route::get('/user', fn (Request $request) => $request->user());
+    Route::post('/logout', [TokenController::class, 'destroy']);
+    Route::apiResource('products', ProductController::class);
+});
+```
+
+## Coba
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/login -H 'Accept: application/json' \
+  -d 'email=admin@example.com' -d 'password=password'
+
+curl http://127.0.0.1:8000/api/user -H 'Accept: application/json' \
+  -H 'Authorization: Bearer ISI_TOKEN'
+```
+
+<Explain title="Di Postman">
+
+Buka tab Authorization, pilih Bearer Token, lalu tempel tokennya. Di tab Headers, tambahkan `Accept` dengan isi `application/json`.
+
+</Explain>
+
+## Ingat
+
+- `Route [login] not defined` berarti header `Accept: application/json` belum dikirim, jadi Laravel mencoba pindah ke halaman login.
+- `createToken` tidak ditemukan berarti `HasApiTokens` belum ada di model User.
+- Token lama tetap berlaku setelah login lagi. Hapus semuanya dengan `$user->tokens()->delete()`.

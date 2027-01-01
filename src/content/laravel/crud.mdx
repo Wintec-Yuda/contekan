@@ -3,7 +3,7 @@ export const card = {
 	summary: "Tambah, ubah, dan hapus data dengan satu resource controller dan satu form.",
 	group: "Dasar",
 	keywords: ["crud", "tambah", "ubah", "edit", "hapus", "simpan", "controller", "resource", "route", "form"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://laravel.com/docs/13.x/controllers#resource-controllers",
 };
 
@@ -14,6 +14,14 @@ php artisan make:model Product -mf
 php artisan make:controller ProductController --resource
 php artisan make:request ProductRequest
 ```
+
+<Explain title="Arti -mf dan --resource">
+
+- `-m`: sekalian buat file migration.
+- `-f`: sekalian buat factory untuk data contoh.
+- `--resource`: controller langsung berisi 7 method kosong: `index`, `create`, `store`, `show`, `edit`, `update`, `destroy`.
+
+</Explain>
 
 ```php title="database/migrations/..._create_products_table.php" from="database/migrations/2027_01_01_071845_create_products_table.php"
 Schema::create('products', function (Blueprint $table) {
@@ -33,9 +41,32 @@ use App\Http\Controllers\ProductController;
 Route::resource('products', ProductController::class)->except('show');
 ```
 
+<Explain title="Satu baris ini membuat route apa saja?">
+
+| Method | Alamat | Fungsi controller | Nama route |
+| --- | --- | --- | --- |
+| GET | /products | index | products.index |
+| GET | /products/create | create | products.create |
+| POST | /products | store | products.store |
+| GET | /products/5/edit | edit | products.edit |
+| PUT | /products/5 | update | products.update |
+| DELETE | /products/5 | destroy | products.destroy |
+
+`except('show')` berarti halaman detail tidak dibuat.
+
+</Explain>
+
 ```php title="app/Models/Product.php"
 protected $fillable = ['category_id', 'name', 'price', 'stock', 'image'];
+
+protected $casts = ['price' => 'integer', 'stock' => 'integer'];
 ```
+
+<Explain title="Untuk apa $fillable?">
+
+Daftar kolom yang boleh diisi lewat `create([...])` dan `update([...])`. Kolom di luar daftar ini dibuang tanpa error, supaya pengguna tidak bisa mengisi kolom yang tidak kamu sediakan.
+
+</Explain>
 
 ## Controller
 
@@ -78,6 +109,16 @@ public function destroy(Product $product)
 }
 ```
 
+<Explain title="Dari mana $product dan $request terisi?">
+
+- `edit(Product $product)`: Laravel mengambil id dari alamat `/products/5/edit`, lalu mencari produknya. Tidak ketemu berarti 404. Nama `$product` harus sama dengan yang di route.
+- `ProductRequest $request`: aturan validasinya dijalankan dulu. Isi method baru jalan kalau semuanya lolos.
+- `$request->validated()`: array berisi input yang lolos, misalnya `['name' => 'Kopi', 'price' => 18000]`.
+- `new Product` di `create()`: produk kosong, supaya form yang sama bisa dipakai untuk tambah dan ubah.
+- `with('success', '...')`: pesan yang tampil sekali di halaman berikutnya.
+
+</Explain>
+
 ## Satu form untuk tambah dan ubah
 
 `<x-layout>` dan `<x-input>` ada di kartu [Blade](/laravel/blade).
@@ -109,6 +150,17 @@ public function destroy(Product $product)
     </form>
 </x-layout>
 ```
+
+<Explain title="Bagaimana satu form dipakai untuk dua hal?">
+
+`$product->exists` bernilai `true` kalau produknya sudah ada di database.
+
+- Tambah: dikirim ke `products.store` dengan POST.
+- Ubah: dikirim ke `products.update` dengan PUT.
+
+Browser hanya mengenal GET dan POST, jadi `@method('PUT')` menitipkan method aslinya di input tersembunyi.
+
+</Explain>
 
 ## Tombol hapus
 

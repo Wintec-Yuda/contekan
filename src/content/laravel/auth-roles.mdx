@@ -3,7 +3,7 @@ export const card = {
 	summary: "Login dengan email dan password, lalu batasi halaman untuk role tertentu.",
 	group: "Fitur",
 	keywords: ["login", "logout", "masuk", "keluar", "auth", "role", "hak akses", "middleware", "admin", "session"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://laravel.com/docs/13.x/authentication#authenticating-users",
 };
 
@@ -16,6 +16,30 @@ php artisan make:migration add_role_to_users_table
 ```php title="database/migrations/..._add_role_to_users_table.php" from="database/migrations/2027_01_01_072616_add_role_to_users_table.php"
 $table->string('role')->default('staff')->after('email');
 ```
+
+Akun untuk masuk, dibuat lewat seeder:
+
+```php title="database/seeders/UserSeeder.php"
+use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+
+public function run(): void
+{
+    User::updateOrCreate(
+        ['email' => 'admin@example.com'],
+        ['name' => 'Admin', 'password' => Hash::make('password'), 'role' => 'admin'],
+    );
+}
+```
+
+<Explain title="Kenapa dua array, dan kenapa Hash::make?">
+
+- Array pertama dipakai untuk **mencari**, array kedua untuk **mengisi**. Kalau emailnya sudah ada, datanya diperbarui. Kalau belum, dibuat baru.
+- `Hash::make()` mengacak password. Laravel 10 ke atas melakukannya sendiri lewat cast `hashed`, tapi Laravel 9 tidak. Ditulis seperti ini aman di semua versi.
+
+Jalankan dengan `php artisan db:seed --class=UserSeeder`. Buat filenya dengan `php artisan make:seeder UserSeeder`.
+
+</Explain>
 
 ## Login dan logout
 
@@ -58,6 +82,14 @@ public function destroy(Request $request)
 }
 ```
 
+<Explain title="Apa yang terjadi saat login?">
+
+- `Auth::attempt($credentials)`: cari user dari email, lalu cocokkan password dengan yang teracak di database. Hasilnya `true` atau `false`.
+- `session()->regenerate()`: ganti nomor sesi setelah masuk, supaya sesi lama tidak bisa dicuri.
+- `redirect()->intended(...)`: kembali ke halaman yang tadi ditolak. Kalau tidak ada, ke dashboard.
+
+</Explain>
+
 ```blade title="resources/views/auth/login.blade.php"
 <x-layout title="Masuk">
     <form method="POST" action="{{ route('login') }}">
@@ -87,6 +119,15 @@ public function handle(Request $request, Closure $next, string ...$roles): Respo
 }
 ```
 
+<Explain title="Cara membaca middleware ini">
+
+- `string ...$roles`: menampung semua yang ditulis setelah titik dua. `role:admin,staff` menjadi `['admin', 'staff']`.
+- `abort_unless(syarat, 403)`: kalau role-nya tidak ada di daftar, berhenti dengan error 403.
+- `$request->user()?->role`: tanda `?` mencegah error kalau belum login.
+- `$next($request)`: lolos, lanjut ke controller.
+
+</Explain>
+
 ```php title="bootstrap/app.php"
 use App\Http\Middleware\EnsureRole;
 
@@ -94,6 +135,19 @@ use App\Http\Middleware\EnsureRole;
     $middleware->alias(['role' => EnsureRole::class]);
 })
 ```
+
+<Explain title="Laravel 9 dan 10: daftarkan di Kernel">
+
+`bootstrap/app.php` versi lama tidak punya `withMiddleware`. Tambahkan satu baris di sini:
+
+```php title="app/Http/Kernel.php" version="9"
+protected $routeMiddleware = [ // di Laravel 10 namanya $middlewareAliases
+    'role' => \App\Http\Middleware\EnsureRole::class,
+    // baris lain biarkan
+];
+```
+
+</Explain>
 
 ## Route
 
@@ -139,4 +193,4 @@ Lebih dari satu role: `role:admin,staff`.
 
 - Menyembunyikan tombol di Blade belum mengamankan halamannya. Route-nya tetap harus memakai middleware.
 - Jangan masukkan `role` ke `$fillable` model User. Pengguna bisa menjadikan dirinya admin lewat form. Ubah dengan `$user->role = 'admin'` lalu `save()`.
-- Laravel 10 ke bawah: alias middleware didaftarkan di `app/Http/Kernel.php`, bukan `bootstrap/app.php`.
+- `Target class [role] does not exist` berarti aliasnya belum didaftarkan.

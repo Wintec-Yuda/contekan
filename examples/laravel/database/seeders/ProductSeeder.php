@@ -16,6 +16,6 @@ class ProductSeeder extends Seeder
         Product::factory(25)
             ->recycle(Category::all()) // pakai kategori yang sudah ada
             ->create()
-            ->each(fn ($product) => $product->tags()->attach($tags->random(2)));
+            ->each(fn ($product) => $product->tags()->attach($tags->random(2)->pluck('id')));
     }
 }

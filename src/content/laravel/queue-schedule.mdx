@@ -1,0 +1,130 @@
+export const card = {
+	title: "Antrean dan jadwal",
+	summary: "Kerjaan lama dipindah ke belakang layar, dan perintah yang jalan sendiri setiap hari.",
+	group: "Fitur",
+	keywords: ["queue", "antrean", "job", "worker", "background", "schedule", "jadwal", "cron", "scheduler", "command", "perintah sendiri"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/queues",
+};
+
+## Antrean
+
+```bash
+php artisan make:job SendOrderEmail
+
+# Laravel 9 dan 10: buat tabelnya dulu. Di Laravel 11 ke atas sudah ada
+php artisan queue:table
+php artisan migrate
+
+# biarkan jalan di terminal lain
+php artisan queue:work
+```
+
+```ini title=".env"
+QUEUE_CONNECTION=database
+```
+
+```php title="app/Jobs/SendOrderEmail.php"
+use App\Mail\OrderCreated;
+use App\Models\Order;
+use Illuminate\Support\Facades\Mail;
+
+public int $tries = 3;
+
+public int $backoff = 30; // detik sebelum dicoba lagi
+
+public function __construct(public Order $order) {}
+
+public function handle(): void
+{
+    Mail::to($this->order->user->email)->send(new OrderCreated($this->order));
+}
+```
+
+Baris `use Queueable` bawaan `make:job` dibiarkan, karena isinya beda di setiap versi Laravel.
+
+```php title="app/Http/Controllers/OrderController.php"
+use App\Jobs\SendOrderEmail;
+
+SendOrderEmail::dispatch($order);
+```
+
+<Explain title="Apa yang terjadi saat dispatch?">
+
+1. `dispatch($order)` menulis satu baris ke tabel `jobs`, lalu halaman langsung selesai.
+2. `queue:work` membaca tabel itu dan menjalankan `handle()`.
+3. Kalau gagal, dicoba lagi sampai 3 kali (`$tries`) dengan jeda 30 detik (`$backoff`).
+4. Tetap gagal berarti pindah ke tabel `failed_jobs`. Ulangi dengan `php artisan queue:retry all`.
+
+Mau langsung jalan tanpa worker, misalnya saat tes? Isi `QUEUE_CONNECTION=sync`.
+
+</Explain>
+
+## Perintah sendiri
+
+```bash
+php artisan make:command CancelOldOrders
+```
+
+Laravel 13 menulis `#[Signature(...)]` dan `#[Description(...)]` di atas class. Hapus dua baris itu, kalau tidak nama perintahnya tetap yang lama.
+
+```php title="app/Console/Commands/CancelOldOrders.php"
+use App\Models\Order;
+
+protected $signature = 'orders:cancel-old {--days=3}';
+
+protected $description = 'Batalkan pesanan yang belum dibayar';
+
+public function handle(): int
+{
+    $count = Order::where('status', 'draft')
+        ->where('created_at', '<', now()->subDays((int) $this->option('days')))
+        ->update(['status' => 'cancelled']);
+
+    $this->info("{$count} pesanan dibatalkan.");
+
+    return self::SUCCESS;
+}
+```
+
+<Explain title="Cara membaca signature">
+
+`orders:cancel-old {--days=3}`: nama perintahnya `orders:cancel-old`, dengan pilihan `--days` yang nilainya 3 kalau tidak ditulis.
+
+Dijalankan dengan `php artisan orders:cancel-old --days=7`. Isi pilihannya dibaca lewat `$this->option('days')`.
+
+</Explain>
+
+## Jadwal
+
+```php title="routes/console.php"
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('orders:cancel-old --days=3')->dailyAt('01:00');
+```
+
+```php title="app/Console/Kernel.php, untuk Laravel 9 dan 10" version="9"
+protected function schedule(Schedule $schedule)
+{
+    $schedule->command('orders:cancel-old --days=3')->dailyAt('01:00');
+}
+```
+
+```bash
+php artisan schedule:list
+
+# di laptop, biarkan jalan
+php artisan schedule:work
+```
+
+Di server, satu baris cron sudah cukup untuk semua jadwal:
+
+```bash
+* * * * * cd /var/www/project && php artisan schedule:run >> /dev/null 2>&1
+```
+
+## Ingat
+
+- Setelah mengubah kode job, hentikan `queue:work` lalu jalankan lagi. Kode lama masih tersimpan di memorinya.
+- Job tidak jalan? Pastikan `queue:work` hidup dan `QUEUE_CONNECTION` bukan `null`.
+- Jam jadwal mengikuti `timezone` di `config/app.php`.

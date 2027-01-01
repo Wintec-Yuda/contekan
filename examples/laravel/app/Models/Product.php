@@ -17,6 +17,8 @@ class Product extends Model
 
     protected $fillable = ['category_id', 'name', 'price', 'stock', 'image'];
 
+    protected $casts = ['price' => 'integer', 'stock' => 'integer'];
+
     protected static function booted(): void
     {
         static::deleted(function (Product $product) {

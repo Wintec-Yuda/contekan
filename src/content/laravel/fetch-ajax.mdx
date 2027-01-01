@@ -1,0 +1,122 @@
+export const card = {
+	title: "Dropdown bertingkat dan AJAX",
+	summary: "Pilih kategori, lalu daftar produknya berubah tanpa memuat ulang halaman.",
+	group: "Tampilan",
+	keywords: ["ajax", "fetch", "dropdown", "select", "bertingkat", "dependent dropdown", "javascript", "csrf", "json", "provinsi kota", "jquery"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/csrf#csrf-x-csrf-token",
+};
+
+## Route yang mengirim JSON
+
+```php title="routes/web.php"
+use App\Models\Category;
+
+Route::get('/categories/{category}/products', fn (Category $category) => $category->products()->orderBy('name')->get(['id', 'name', 'price']))->name('categories.products');
+Route::get('/products/picker', fn () => view('products.picker', ['categories' => Category::orderBy('name')->get()]))->name('products.picker');
+```
+
+<Explain title="Kenapa hasilnya langsung JSON?">
+
+Laravel otomatis mengubah model, kumpulan, dan array yang di-`return` jadi JSON. `get(['id', 'name', 'price'])` berarti hanya tiga kolom itu yang dikirim.
+
+Buka `/categories/1/products` di browser untuk melihat isinya.
+
+</Explain>
+
+## Tampilan
+
+Ditulis di antara `<x-layout title="Pilih produk">` dan `</x-layout>`, dari kartu [Blade](/laravel/blade).
+
+```blade title="resources/views/products/picker.blade.php"
+<select id="category" aria-label="Kategori">
+    <option value="">Pilih kategori</option>
+    @foreach ($categories as $category)
+        <option value="{{ $category->id }}">{{ $category->name }}</option>
+    @endforeach
+</select>
+
+<select id="product" aria-label="Produk" disabled>
+    <option value="">Pilih produk</option>
+</select>
+
+<p id="message" role="status"></p>
+
+@push('scripts')
+    <script>
+        const category = document.querySelector('#category');
+        const product = document.querySelector('#product');
+        const message = document.querySelector('#message');
+
+        category.addEventListener('change', async () => {
+            product.replaceChildren(new Option('Pilih produk', ''));
+            product.disabled = true;
+            message.textContent = '';
+            if (!category.value) return;
+
+            try {
+                const response = await fetch(`/categories/${category.value}/products`, { headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error(response.status);
+
+                for (const item of await response.json()) product.add(new Option(item.name, item.id));
+                product.disabled = false;
+            } catch {
+                message.textContent = 'Gagal memuat produk. Coba lagi.';
+            }
+        });
+    </script>
+@endpush
+```
+
+<Explain title="Urutan kejadiannya">
+
+1. Kategori dipilih, jadi event `change` jalan.
+2. Pilihan produk dikosongkan dan dinonaktifkan dulu.
+3. `fetch` meminta `/categories/2/products`.
+4. `response.ok` bernilai `false` untuk status 400 ke atas. `fetch` tidak menganggapnya error, jadi dicek sendiri.
+5. `new Option(teks, nilai)`: satu pilihan dibuat untuk setiap produk.
+
+`await` berarti tunggu sampai jawabannya datang. Hanya boleh di dalam fungsi `async`.
+
+</Explain>
+
+## Kirim data (POST)
+
+Tokennya ditaruh di dalam `<head>` layout:
+
+```blade title="resources/views/products/picker.blade.php"
+<meta name="csrf-token" content="{{ csrf_token() }}">
+```
+
+```js title="Kirim JSON, terima error validasi" from="resources/views/products/picker.blade.php"
+async function postJson(url, data) {
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+        },
+        body: JSON.stringify(data),
+    });
+    const body = await response.json();
+    if (response.status === 422) return { errors: body.errors }; // { name: ['...'] }
+    if (!response.ok) throw new Error(body.message);
+    return body;
+}
+```
+
+<Explain title="Cara memakainya">
+
+`const result = await postJson('/products', { name: 'Kopi', price: 18000 })`
+
+Kalau validasi gagal, `result.errors` berisi `{ name: ['Nama wajib diisi.'] }`. Tampilkan `result.errors.name[0]` di bawah input.
+
+Controller-nya harus menjawab dengan JSON, misalnya `return response()->json($product, 201);`, bukan `redirect()`.
+
+</Explain>
+
+## Ingat
+
+- Status 419 berarti token CSRF tidak ikut terkirim.
+- Masih memakai jQuery? Padanannya `$.get(url, function (items) { ... })`.

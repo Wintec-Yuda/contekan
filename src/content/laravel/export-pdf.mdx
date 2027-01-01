@@ -3,7 +3,7 @@ export const card = {
 	summary: "Ubah satu view Blade jadi PDF, untuk diunduh atau dilihat di browser.",
 	group: "Fitur",
 	keywords: ["pdf", "export", "ekspor", "unduh", "download", "cetak", "print", "laporan", "dompdf", "invoice"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://github.com/barryvdh/laravel-dompdf",
 };
 
@@ -37,6 +37,14 @@ public function pdf(Request $request)
 }
 ```
 
+<Explain title="Kerja loadView, stream, dan download">
+
+- `loadView('reports.products-pdf', [...])`: ubah file `resources/views/reports/products-pdf.blade.php` jadi PDF. Array-nya adalah data untuk view, sama seperti `view()`.
+- `setPaper('a4', 'portrait')`: ganti `landscape` untuk tabel yang lebar.
+- `stream()`: dibuka di browser. `download()`: langsung terunduh.
+
+</Explain>
+
 ```php title="routes/web.php"
 use App\Http\Controllers\ProductReportController;
 
@@ -46,6 +54,12 @@ Route::get('/reports/products/pdf', [ProductReportController::class, 'pdf'])->na
 ```blade title="Tombol" from="resources/views/products/index.blade.php"
 <a href="{{ route('reports.products.pdf', request()->query()) }}" target="_blank">PDF</a>
 ```
+
+<Explain title="Untuk apa request()->query()?">
+
+Membawa isi alamat yang sekarang. Kalau sedang di `/products?search=kopi`, tautannya jadi `/reports/products/pdf?search=kopi`, jadi PDF-nya ikut tersaring.
+
+</Explain>
 
 Tambahkan `?download=1` untuk langsung mengunduh.
 

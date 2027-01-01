@@ -1,6 +1,6 @@
 # Contekan: rencana satu halaman
 
-Nama sementara. Cheatsheet kode pribadi: kebutuhan yang sama, dijawab di framework yang aku pakai.
+Nama sementara. Cheatsheet kode pribadi, terutama untuk tes coding tanpa AI: kebutuhan yang sama, dijawab di framework yang aku pakai.
 
 ## Masalah
 Hal yang sama dicari berulang kali: sintaks artisan, relasi, export PDF. Jawabannya tersebar di dokumentasi, project lama, dan chat AI.
@@ -12,6 +12,7 @@ Berhasil jika:
 ## Batasan
 - Dipakai dan diisi satu orang. Isinya hanya yang benar-benar dipakai, tidak perlu lengkap.
 - Gratis, tanpa database, tanpa login. Semua halaman statis.
+- Saat tes, hanya dibuka kalau penyelenggara membolehkan catatan atau internet.
 - Bukan tempat belajar dari nol, dan bukan pengganti dokumentasi resmi.
 - Bedanya dengan Fondasi: Fondasi menjawab "sebaiknya bagaimana", Contekan menjawab "kodenya apa".
 
@@ -44,7 +45,7 @@ Urutannya selalu sama. Bagian yang tidak perlu boleh dilewati.
 Aturan:
 - Satu kartu satu kebutuhan. Kartu panjang tidak dipecah, karena setiap kartu punya daftar isi.
 - Kode yang ditempel harus langsung jalan: baris use, route, dan halamannya ikut ditulis atau ditautkan ke kartu lain.
-- Tanpa teori. Penjelasan cukup di komentar kode.
+- Kode yang tidak langsung jelas diberi kotak Penjelasan di bawahnya, tertutup di awal. Isinya arti tiap bagian dengan contoh data, bukan teori.
 - Satu cara saja per kartu, yaitu yang aku pakai.
 - Kode harus sudah dijalankan di project contoh. Yang belum dites tidak ditayangkan.
 
@@ -74,7 +75,7 @@ Sama di semua framework, supaya gampang dibandingkan.
 
 ## Layar
 - Beranda: kotak pencarian dan daftar framework.
-- Framework (/laravel): semua kartunya, dikelompokkan: Dasar, Database, Fitur, Tampilan.
+- Framework (/laravel): semua kartunya, dikelompokkan: Dasar, Database, Fitur, API, Tampilan.
 - Kartu (/laravel/many-to-many): isi kartu, tombol salin di setiap kode, dan pindah ke framework lain untuk kebutuhan yang sama.
 - Pencarian bisa dibuka dari mana saja dengan Cmd+K. Kalau kosong, tampilkan kata yang dicari dan daftar framework.
 - Di layar lebar, daftar semua kartu ada di kiri dan isi kartu di kanan.
@@ -94,18 +95,19 @@ Sama di semua framework, supaya gampang dibandingkan.
 1. Project contoh Laravel, kerangka website, dan satu kartu: many-to-many. Selesai 2027-01-01.
 2. 11 kartu Laravel sisanya. Selesai 2027-01-01.
 3. Pencarian dan tombol pindah framework. Selesai 2027-01-01.
-4. Dipakai kerja beberapa hari, lalu rapikan.
-5. NestJS dengan topic yang sama.
+4. Dipakai latihan tes, lalu rapikan.
+5. 16 kartu Laravel tambahan untuk tes, penjelasan di semua kartu, dan dicocokkan dengan Laravel 9. Selesai 2027-01-01.
+6. NestJS dengan topic yang sama.
 
 ## Sudah diputuskan (2027-01-01)
-- Laravel 13 dengan PHP 8.3 ke atas.
+- Laravel 13 dengan PHP 8.3 ke atas. Kode yang sama juga dites di Laravel 9, yang berbeda ditulis di kartunya.
 - PDF: barryvdh/laravel-dompdf 3.1. Excel: maatwebsite/excel 4.0. Keduanya sudah dipakai di project contoh.
 - Role: kolom role di users.
 - Repo publik, karena GitHub Pages gratis hanya untuk repo publik.
 
 ## Belum sekarang
 - Framework selain Laravel, versi bahasa Inggris, form untuk menambah kartu dari website, login, komentar.
-- Kartu tahap 2. Daftar lengkap semua framework ada di docs/cards.md.
+- Kartu deploy. Daftar lengkap semua framework ada di docs/cards.md.
 
 ## Belum pasti
 - Nama websitenya.

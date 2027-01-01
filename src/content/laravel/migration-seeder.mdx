@@ -3,7 +3,7 @@ export const card = {
 	summary: "Membuat dan mengubah tabel lewat kode, lalu mengisinya dengan data awal atau data contoh.",
 	group: "Database",
 	keywords: ["migration", "migrasi", "tabel", "kolom", "foreign key", "seeder", "factory", "data awal", "data dummy", "rollback"],
-	tested: "Laravel 13.50, PHP 8.5",
+	tested: "Laravel 13.50 dan 9.52",
 	docs: "https://laravel.com/docs/13.x/migrations",
 };
 
@@ -42,6 +42,22 @@ Schema::create('orders', function (Blueprint $table) {
 });
 ```
 
+<Explain title="Kapan pakai tipe yang mana?">
+
+| Tulis | Untuk |
+| --- | --- |
+| `string('number', 20)` | Teks pendek, maksimal 20 karakter |
+| `text` | Teks panjang |
+| `unsignedInteger` | Angka bulat, tidak boleh minus |
+| `decimal('total', 12, 2)` | 12 digit total, 2 di belakang koma |
+| `boolean` | Ya atau tidak, tersimpan 1 atau 0 |
+| `->unique()` | Tidak boleh kembar |
+| `->index()` | Mempercepat pencarian di kolom itu |
+| `->nullable()` | Boleh kosong |
+| `->default('pending')` | Nilai kalau tidak diisi |
+
+</Explain>
+
 ## Tambah dan ubah kolom
 
 ```bash
@@ -67,6 +83,18 @@ Schema::table('orders', function (Blueprint $table) {
 });
 ```
 
+<Explain title="Laravel 9 dan 10: butuh package tambahan">
+
+`change()` dan `renameColumn()` membutuhkan `doctrine/dbal`. Di Laravel 9 versinya harus 3, karena versi 4 membuat semua perintah gagal:
+
+```bash
+composer require "doctrine/dbal:^3.0" "carbonphp/carbon-doctrine-types:^2.0"
+```
+
+Kalau tidak sempat, buat kolom baru saja dan biarkan yang lama.
+
+</Explain>
+
 ## Data awal: seeder
 
 ```bash
@@ -85,6 +113,12 @@ public function run(): void
     }
 }
 ```
+
+<Explain title="Kerja firstOrCreate">
+
+Cari kategori bernama itu. Kalau ada, dipakai. Kalau belum ada, dibuat. Jadi seeder boleh dijalankan dua kali tanpa data kembar, berbeda dengan `create()`.
+
+</Explain>
 
 ```php title="database/seeders/DatabaseSeeder.php"
 public function run(): void
@@ -125,6 +159,16 @@ Product::factory(10)->create();
 Product::factory()->create(['stock' => 0]);
 Category::factory()->has(Product::factory(3))->create(); // 1 kategori dengan 3 produk
 ```
+
+<Explain title="Arti factory(10), has, dan for">
+
+- `factory()->create()`: satu produk dengan isi acak.
+- `factory(10)`: sepuluh produk.
+- `create(['stock' => 0])`: isi acak, kecuali stoknya 0.
+- `Category::factory()->has(Product::factory(3))`: satu kategori sekalian 3 produk di dalamnya.
+- `Product::factory()->for($category)`: produk untuk kategori yang sudah ada.
+
+</Explain>
 
 ## Ingat
 

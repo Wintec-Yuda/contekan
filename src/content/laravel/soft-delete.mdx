@@ -1,0 +1,57 @@
+export const card = {
+	title: "Soft delete",
+	summary: "Data yang dihapus masih tersimpan dan bisa dikembalikan.",
+	group: "Database",
+	keywords: ["soft delete", "hapus sementara", "sampah", "trash", "restore", "kembalikan", "deleted_at", "withTrashed", "onlyTrashed", "forceDelete"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/eloquent#soft-deleting",
+};
+
+## Siapkan
+
+```php title="Di migration" from="database/migrations/2027_01_01_072614_create_orders_table.php"
+$table->softDeletes(); // deleted_at
+```
+
+```php title="app/Models/Order.php"
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Order extends Model
+{
+    use HasFactory, SoftDeletes;
+```
+
+Tidak memakai factory? Tulis `use SoftDeletes;` saja.
+
+## Pakai
+
+```php title="Hapus, lihat, kembalikan" from="tests/Feature/OrderTest.php"
+$order->delete(); // hanya mengisi deleted_at
+
+$orders = Order::withTrashed()->get(); // semua, termasuk yang dihapus
+$orders = Order::onlyTrashed()->get(); // yang dihapus saja
+
+$order = Order::withTrashed()->findOrFail($id);
+$order->restore();
+
+$order->forceDelete(); // benar-benar hilang
+```
+
+<Explain title="Apa yang terjadi di database?">
+
+Barisnya tidak dihapus. Kolom `deleted_at` diisi waktu sekarang:
+
+| id | number | deleted_at |
+| --- | --- | --- |
+| 1 | INV-001 | kosong |
+| 2 | INV-002 | 2027-01-05 10:00 |
+
+`Order::all()` otomatis melewatkan baris 2. `restore()` mengosongkan kolomnya lagi.
+
+</Explain>
+
+## Ingat
+
+- Kolom `unique` tetap menghitung data yang sudah dihapus. Untuk validasi: `Rule::unique('orders')->withoutTrashed()`.
+- Relasi ke data yang terhapus jadi `null`. Kalau masih perlu tampil: `belongsTo(...)->withTrashed()`.
+- `cascadeOnDelete()` tidak jalan saat soft delete, karena barisnya masih ada.

@@ -1,0 +1,182 @@
+export const card = {
+	title: "Transaksi dan kunci stok",
+	summary: "Simpan ke beberapa tabel sekaligus. Satu gagal, semuanya batal.",
+	group: "Database",
+	keywords: ["transaksi", "transaction", "DB::transaction", "rollback", "commit", "stok", "lockForUpdate", "order", "pesanan", "nomor invoice", "master detail", "penjualan"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/database#database-transactions",
+};
+
+## Tabel dan model
+
+Tabel `orders` ada di kartu [Migration dan seeder](/laravel/migration-seeder). Ini tabel isinya:
+
+```bash
+php artisan make:model OrderItem -m
+php artisan make:controller OrderController
+```
+
+```php title="database/migrations/..._create_order_items_table.php" from="database/migrations/2027_01_01_075051_create_order_items_table.php"
+Schema::create('order_items', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('order_id')->constrained()->cascadeOnDelete();
+    $table->foreignId('product_id')->constrained()->restrictOnDelete();
+    $table->unsignedInteger('quantity');
+    $table->unsignedInteger('price'); // harga saat dibeli, tidak ikut berubah
+    $table->timestamps();
+});
+```
+
+<Explain title="Kenapa harga disimpan lagi di sini?">
+
+Harga produk bisa naik bulan depan. Kalau hanya mengandalkan `products.price`, total pesanan lama ikut berubah.
+
+</Explain>
+
+```php title="app/Models/OrderItem.php"
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+protected $fillable = ['product_id', 'quantity', 'price'];
+
+public function product(): BelongsTo
+{
+    return $this->belongsTo(Product::class);
+}
+```
+
+```php title="app/Models/Order.php"
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+protected $fillable = ['user_id', 'number', 'status', 'total', 'quantity', 'is_paid', 'ordered_on', 'paid_at', 'note'];
+
+protected $casts = ['ordered_on' => 'date', 'paid_at' => 'datetime', 'is_paid' => 'boolean'];
+
+public function user(): BelongsTo
+{
+    return $this->belongsTo(User::class);
+}
+
+public function items(): HasMany
+{
+    return $this->hasMany(OrderItem::class);
+}
+```
+
+Model `Order` juga memakai `SoftDeletes`, caranya di kartu [Soft delete](/laravel/soft-delete).
+
+## Simpan semuanya
+
+```php title="app/Http/Controllers/OrderController.php"
+use App\Models\Order;
+use App\Models\Product;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+public function store(Request $request)
+{
+    $data = $request->validate([
+        'items' => ['required', 'array', 'min:1'],
+        'items.*.product_id' => ['required', 'distinct', 'exists:products,id'],
+        'items.*.quantity' => ['required', 'integer', 'min:1'],
+    ]);
+
+    $order = DB::transaction(function () use ($request, $data) {
+        $order = Order::create([
+            'user_id' => $request->user()->id,
+            'number' => Order::nextNumber(),
+            'ordered_on' => now(),
+            'quantity' => 0,
+            'total' => 0,
+        ]);
+
+        foreach ($data['items'] as $item) {
+            $product = Product::lockForUpdate()->find($item['product_id']); // pembeli lain menunggu
+
+            if ($product->stock < $item['quantity']) {
+                throw ValidationException::withMessages(['items' => "Stok {$product->name} tinggal {$product->stock}."]);
+            }
+
+            $product->decrement('stock', $item['quantity']);
+            $order->items()->create([
+                'product_id' => $product->id,
+                'quantity' => $item['quantity'],
+                'price' => $product->price,
+            ]);
+        }
+
+        $order->update([
+            'quantity' => $order->items->sum('quantity'),
+            'total' => $order->items->sum(fn ($item) => $item->quantity * $item->price),
+        ]);
+
+        return $order;
+    });
+
+    return redirect()->route('orders.create')->with('success', "Pesanan {$order->number} tersimpan.");
+}
+```
+
+<Explain title="Apa yang terjadi kalau stok kurang?">
+
+Misal pesan Kopi 2 (stok 5) dan Teh 2 (stok 1):
+
+1. Pesanan dibuat.
+2. Stok Kopi berkurang jadi 3.
+3. Stok Teh kurang, jadi `throw` dijalankan.
+4. Semua di dalam `DB::transaction` dibatalkan: pesanan hilang, stok Kopi kembali 5.
+5. Pengguna kembali ke form dengan pesan "Stok Teh tinggal 1."
+
+Tanpa transaksi, langkah 1 dan 2 terlanjur tersimpan.
+
+</Explain>
+
+<Explain title="Arti lockForUpdate dan use">
+
+- `lockForUpdate()`: baris produk itu dikunci sampai transaksi selesai. Dua orang yang membeli stok terakhir bersamaan diproses bergantian, jadi stok tidak minus.
+- `function () use ($request, $data)`: memasukkan variabel dari luar ke dalam fungsi.
+- `return $order` di dalam transaksi menjadi hasil `DB::transaction(...)`.
+- `items.*.product_id`: aturan untuk `product_id` di setiap baris. `distinct` berarti tidak boleh ada produk yang sama dua kali.
+
+</Explain>
+
+## Nomor urut per hari
+
+```php title="app/Models/Order.php"
+public static function nextNumber(): string
+{
+    $prefix = 'INV-'.now()->format('Ymd').'-';
+    $last = static::withTrashed()->where('number', 'like', $prefix.'%')->lockForUpdate()->max('number');
+
+    return $prefix.str_pad((int) substr((string) $last, -4) + 1, 4, '0', STR_PAD_LEFT); // INV-20270131-0001
+}
+```
+
+<Explain title="Cara kerjanya">
+
+Contoh: nomor terakhir hari ini `INV-20270131-0007`.
+
+1. `max('number')` menemukan nomor itu.
+2. `substr(..., -4)` mengambil 4 huruf terakhir: `0007`. Jadi angka: 7.
+3. Tambah 1 jadi 8, lalu `str_pad` menambah nol di kiri sampai 4 angka: `0008`.
+
+`withTrashed()` ikut menghitung pesanan yang dihapus, supaya nomornya tidak terpakai dua kali.
+
+</Explain>
+
+## Route
+
+```php title="routes/web.php"
+use App\Http\Controllers\OrderController;
+
+Route::get('/orders/create', [OrderController::class, 'create'])->name('orders.create');
+Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
+```
+
+Form-nya ada di kartu [Form dengan baris dinamis](/laravel/dynamic-rows). Keduanya ditaruh di dalam `Route::middleware('auth')`, karena pesanan butuh `$request->user()`.
+
+## Ingat
+
+- Error di dalam transaksi jangan ditangkap `try/catch` lalu didiamkan, karena datanya tetap tersimpan.
+- Total selalu dihitung di server. Angka dari browser bisa diubah pengguna.
+- Mengirim email dilakukan setelah transaksi selesai, bukan di dalamnya.

@@ -26,6 +26,14 @@ test("huruf besar, tanda hubung, dan kurung tidak berpengaruh", () => {
 	assert.deepEqual(titles("syncWithoutDetaching()"), ["Laravel: Many to Many"]);
 });
 
+test("kata utuh di atas potongan kata", () => {
+	const cards = [item("Kirim email", "attachment"), item("Many to Many", "attach, sync")];
+	assert.deepEqual(
+		searchCards(cards, "attach").map(({ title }) => title),
+		["Many to Many", "Kirim email"],
+	);
+});
+
 test("kosong tidak menghasilkan apa-apa", () => {
 	assert.deepEqual(titles("  "), []);
 	assert.deepEqual(titles("()"), []);
