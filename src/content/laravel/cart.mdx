@@ -1,0 +1,153 @@
+export const card = {
+	title: "Keranjang belanja",
+	summary: "Simpan barang di session, ubah jumlahnya, lalu jadikan pesanan.",
+	group: "Fitur",
+	keywords: ["keranjang", "cart", "session", "belanja", "checkout", "toko", "e-commerce", "kasir"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/session",
+};
+
+## Controller
+
+```bash
+php artisan make:controller CartController
+```
+
+```php title="app/Http/Controllers/CartController.php"
+use App\Models\Product;
+
+public function index(Request $request)
+{
+    $cart = $request->session()->get('cart', []); // [id produk => jumlah]
+    $products = Product::whereIn('id', array_keys($cart))->orderBy('name')->get();
+
+    return view('cart.index', [
+        'cart' => $cart,
+        'products' => $products,
+        'total' => $products->sum(fn ($product) => $product->price * $cart[$product->id]),
+    ]);
+}
+
+public function store(Request $request, Product $product)
+{
+    $cart = $request->session()->get('cart', []);
+    $cart[$product->id] = ($cart[$product->id] ?? 0) + 1; // sudah ada: tambah satu
+    $request->session()->put('cart', $cart);
+
+    return back()->with('success', "{$product->name} masuk keranjang.");
+}
+
+public function update(Request $request, Product $product)
+{
+    $data = $request->validate(['quantity' => ['required', 'integer', 'min:1', 'max:1000']]);
+    $request->session()->put("cart.{$product->id}", (int) $data['quantity']);
+
+    return redirect()->route('cart.index');
+}
+
+public function destroy(Request $request, Product $product)
+{
+    $request->session()->forget("cart.{$product->id}");
+
+    return redirect()->route('cart.index');
+}
+```
+
+<Explain title="Apa isi session cart?">
+
+Array biasa. Kuncinya id produk, isinya jumlah: `[1 => 2, 5 => 1]` berarti 2 buah produk nomor 1, dan 1 buah produk nomor 5.
+
+| Tulis | Artinya |
+| --- | --- |
+| `session()->get('cart', [])` | Ambil, kosong kalau belum ada |
+| `session()->put('cart', $cart)` | Simpan |
+| `session()->put('cart.5', 3)` | Ubah satu isinya saja |
+| `session()->forget('cart.5')` | Buang satu isinya |
+
+Harga sengaja tidak disimpan di sini. Harga selalu dibaca dari tabel produk, supaya tidak basi dan tidak bisa diakali.
+
+</Explain>
+
+## Tombol tambah
+
+```blade title="Di daftar produk" version="contoh"
+<form method="POST" action="{{ route('cart.store', $product) }}">
+    @csrf
+    <button>Masukkan keranjang</button>
+</form>
+```
+
+## Halaman keranjang
+
+```blade title="resources/views/cart/index.blade.php"
+<x-layout title="Keranjang">
+    @error('items')
+        <p role="alert">{{ $message }}</p>
+    @enderror
+
+    @forelse ($products as $product)
+        <div>
+            {{ $product->name }}, Rp {{ number_format($product->price * $cart[$product->id], 0, ',', '.') }}
+
+            <form method="POST" action="{{ route('cart.update', $product) }}">
+                @csrf
+                @method('PUT')
+                <input type="number" name="quantity" value="{{ $cart[$product->id] }}" min="1" aria-label="Jumlah {{ $product->name }}">
+                <button>Ubah</button>
+            </form>
+            <form method="POST" action="{{ route('cart.destroy', $product) }}">
+                @csrf
+                @method('DELETE')
+                <button>Hapus</button>
+            </form>
+        </div>
+    @empty
+        <p>Keranjang masih kosong.</p>
+    @endforelse
+
+    @if ($products->isNotEmpty())
+        <p>Total: Rp {{ number_format($total, 0, ',', '.') }}</p>
+
+        <form method="POST" action="{{ route('orders.store') }}">
+            @csrf
+            @foreach ($products as $product)
+                <input type="hidden" name="items[{{ $loop->index }}][product_id]" value="{{ $product->id }}">
+                <input type="hidden" name="items[{{ $loop->index }}][quantity]" value="{{ $cart[$product->id] }}">
+            @endforeach
+            <button>Buat pesanan</button>
+        </form>
+    @endif
+</x-layout>
+```
+
+<Explain title="Kerja input tersembunyi items[0][product_id]">
+
+Form ini mengirim data dengan bentuk yang sama seperti kartu [Form dengan baris dinamis](/laravel/dynamic-rows), jadi `OrderController` tidak perlu diubah untuk menerimanya.
+
+`$loop->index` adalah nomor urut mulai dari 0.
+
+</Explain>
+
+## Setelah pesanan jadi
+
+Tambahkan di `store()` milik `OrderController`, setelah transaksinya selesai. Isi lengkapnya di kartu [Transaksi](/laravel/transaction).
+
+```php title="Kosongkan keranjang" from="app/Http/Controllers/OrderController.php"
+$request->session()->forget('cart'); // kosongkan keranjang
+```
+
+## Route
+
+```php title="routes/web.php"
+use App\Http\Controllers\CartController;
+
+Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+Route::post('/cart/{product}', [CartController::class, 'store'])->name('cart.store');
+Route::put('/cart/{product}', [CartController::class, 'update'])->name('cart.update');
+Route::delete('/cart/{product}', [CartController::class, 'destroy'])->name('cart.destroy');
+```
+
+## Ingat
+
+- Session hilang saat logout atau ganti perangkat. Kalau keranjang harus tetap ada, buat tabel `cart_items`.
+- Stok diperiksa saat pesanan dibuat, bukan saat masuk keranjang. Bisa saja stoknya habis di antara keduanya.

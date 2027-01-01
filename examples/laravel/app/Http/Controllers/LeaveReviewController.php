@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\LeaveStatus;
 use App\Models\LeaveRequest;
+use App\Notifications\LeaveReviewed;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -30,6 +31,8 @@ class LeaveReviewController extends Controller
         if ($updated === 0) {
             return back()->withErrors(['status' => 'Pengajuan ini sudah diputuskan.']);
         }
+
+        $leaveRequest->user->notify(new LeaveReviewed($leaveRequest->fresh())); // beri tahu pemohonnya
 
         return back()->with('success', 'Keputusan disimpan.');
     }

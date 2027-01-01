@@ -1,0 +1,218 @@
+export const card = {
+	title: "Booking tanpa bentrok",
+	summary: "Pesan ruangan, lapangan, atau kendaraan, dan tolak kalau jamnya sudah terisi.",
+	group: "Fitur",
+	keywords: ["booking", "reservasi", "peminjaman", "jadwal", "bentrok", "overlap", "ruangan", "lapangan", "rental", "sewa", "tanggal", "jam"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/queries#pessimistic-locking",
+};
+
+## Tabel
+
+```bash
+php artisan make:model Room -m
+php artisan make:model Booking -m
+php artisan make:controller BookingController
+```
+
+```php title="database/migrations/..._create_rooms_table.php" from="database/migrations/2027_01_02_100002_create_rooms_table.php"
+Schema::create('rooms', function (Blueprint $table) {
+    $table->id();
+    $table->string('name');
+    $table->timestamps();
+});
+```
+
+```php title="database/migrations/..._create_bookings_table.php" from="database/migrations/2027_01_02_100003_create_bookings_table.php"
+Schema::create('bookings', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('room_id')->constrained()->cascadeOnDelete();
+    $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+    $table->dateTime('starts_at');
+    $table->dateTime('ends_at');
+    $table->string('purpose');
+    $table->timestamps();
+
+    $table->index(['room_id', 'starts_at']); // mempercepat pengecekan bentrok
+});
+```
+
+## Model
+
+```php title="app/Models/Room.php"
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+protected $fillable = ['name'];
+
+public function bookings(): HasMany
+{
+    return $this->hasMany(Booking::class);
+}
+```
+
+```php title="app/Models/Booking.php"
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+protected $fillable = ['user_id', 'starts_at', 'ends_at', 'purpose'];
+
+protected $casts = ['starts_at' => 'datetime', 'ends_at' => 'datetime'];
+
+public function room(): BelongsTo
+{
+    return $this->belongsTo(Room::class);
+}
+
+public function user(): BelongsTo
+{
+    return $this->belongsTo(User::class);
+}
+
+public function scopeOverlapping(Builder $query, $start, $end): void
+{
+    $query->where('starts_at', '<', $end)->where('ends_at', '>', $start);
+}
+```
+
+<Explain title="Cara membaca pengecekan bentrok">
+
+Dua jadwal bentrok kalau yang lama **mulai sebelum** yang baru selesai, **dan selesai setelah** yang baru mulai.
+
+Misal sudah ada pesanan 09.00 sampai 11.00:
+
+| Pesanan baru | Hasil |
+| --- | --- |
+| 08.00 sampai 09.30 | Bentrok |
+| 09.30 sampai 10.00 | Bentrok, ada di dalamnya |
+| 08.00 sampai 12.00 | Bentrok, menutupi semuanya |
+| 11.00 sampai 12.00 | Boleh, mulai tepat setelah selesai |
+
+Untuk sewa harian yang tanggal terakhirnya masih terpakai, ganti `<` jadi `<=` dan `>` jadi `>=`.
+
+</Explain>
+
+## Controller
+
+```php title="app/Http/Controllers/BookingController.php"
+use App\Models\Booking;
+use App\Models\Room;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+public function index()
+{
+    return view('bookings.index', [
+        'rooms' => Room::orderBy('name')->get(),
+        'bookings' => Booking::with(['room', 'user'])->where('ends_at', '>', now())->orderBy('starts_at')->paginate(20),
+    ]);
+}
+
+public function store(Request $request)
+{
+    $data = $request->validate([
+        'room_id' => ['required', 'exists:rooms,id'],
+        'starts_at' => ['required', 'date', 'after:now'],
+        'ends_at' => ['required', 'date', 'after:starts_at'],
+        'purpose' => ['required', 'string', 'max:255'],
+    ]);
+    $start = $request->date('starts_at');
+    $end = $request->date('ends_at');
+
+    DB::transaction(function () use ($request, $data, $start, $end) {
+        $room = Room::lockForUpdate()->find($data['room_id']); // pemesan lain menunggu
+
+        if ($room->bookings()->overlapping($start, $end)->exists()) {
+            throw ValidationException::withMessages(['starts_at' => 'Ruangan sudah dipesan di jam itu.']);
+        }
+
+        $room->bookings()->create([
+            'user_id' => $request->user()->id,
+            'starts_at' => $start,
+            'ends_at' => $end,
+            'purpose' => $data['purpose'],
+        ]);
+    });
+
+    return redirect()->route('bookings.index')->with('success', 'Ruangan dipesan.');
+}
+
+public function destroy(Request $request, Booking $booking)
+{
+    abort_if($booking->user_id !== $request->user()->id, 403); // hanya pemesannya
+
+    $booking->delete();
+
+    return back()->with('success', 'Pesanan dibatalkan.');
+}
+```
+
+<Explain title="Kenapa ruangannya dikunci dulu?">
+
+Dua orang menekan Pesan pada detik yang sama. Tanpa kunci, keduanya mengecek, keduanya melihat kosong, lalu keduanya tersimpan.
+
+Dengan `Room::lockForUpdate()`, orang kedua menunggu sampai yang pertama selesai, lalu melihat jamnya sudah terisi.
+
+`$request->date('starts_at')` mengubah teks dari form, misalnya `2027-01-10T09:00`, jadi tanggal yang bentuknya sama dengan di database.
+
+</Explain>
+
+```blade title="resources/views/bookings/index.blade.php"
+<x-layout title="Pesan ruangan">
+    <form method="POST" action="{{ route('bookings.store') }}">
+        @csrf
+        <label>Ruangan
+            <select name="room_id" required>
+                @foreach ($rooms as $room)
+                    <option value="{{ $room->id }}" @selected(old('room_id') == $room->id)>{{ $room->name }}</option>
+                @endforeach
+            </select>
+        </label>
+        <x-input name="starts_at" label="Mulai" type="datetime-local" />
+        <x-input name="ends_at" label="Selesai" type="datetime-local" />
+        <x-input name="purpose" label="Keperluan" />
+        <button>Pesan</button>
+    </form>
+
+    <table>
+        <tr><th>Ruangan</th><th>Waktu</th><th>Keperluan</th><th>Pemesan</th><th></th></tr>
+        @forelse ($bookings as $booking)
+            <tr>
+                <td>{{ $booking->room->name }}</td>
+                <td>{{ $booking->starts_at->format('d-m-Y H:i') }} sampai {{ $booking->ends_at->format('d-m-Y H:i') }}</td>
+                <td>{{ $booking->purpose }}</td>
+                <td>{{ $booking->user->name }}</td>
+                <td>
+                    @if ($booking->user_id === auth()->id())
+                        <form method="POST" action="{{ route('bookings.destroy', $booking) }}">
+                            @csrf
+                            @method('DELETE')
+                            <button>Batalkan</button>
+                        </form>
+                    @endif
+                </td>
+            </tr>
+        @empty
+            <tr><td colspan="5">Belum ada pesanan.</td></tr>
+        @endforelse
+    </table>
+    {{ $bookings->links() }}
+</x-layout>
+```
+
+`<x-layout>` dan `<x-input>` ada di kartu [Blade](/laravel/blade).
+
+## Route
+
+```php title="routes/web.php"
+use App\Http\Controllers\BookingController;
+
+Route::resource('bookings', BookingController::class)->only(['index', 'store', 'destroy']);
+```
+
+Ditaruh di dalam grup `auth`.
+
+## Ingat
+
+- Mengubah jadwal? Kecualikan dirinya sendiri: `->whereKeyNot($booking->id)->overlapping(...)`.
+- Ada status dibatalkan? Tambahkan `->where('status', '!=', 'cancelled')` di pengecekan.
+- Jamnya meleset 7 jam? Atur `'timezone' => 'Asia/Jakarta'` di `config/app.php`.

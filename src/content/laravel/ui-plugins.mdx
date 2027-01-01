@@ -1,0 +1,109 @@
+export const card = {
+	title: "SweetAlert, Select2, dan toast",
+	summary: "Kotak konfirmasi yang rapi, pilihan yang bisa dicari, dan pesan sukses di pojok.",
+	group: "Tampilan",
+	keywords: ["sweetalert", "select2", "toast", "konfirmasi", "alert", "popup", "jquery", "plugin", "dropdown search", "hapus"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://sweetalert2.github.io/",
+};
+
+Satu halaman berisi ketiganya. Ambil bagian yang perlu saja.
+
+```blade title="resources/views/products/plugins.blade.php"
+<x-layout title="Pilih produk">
+    @push('styles')
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
+    @endpush
+
+    <label for="product">Produk</label>
+    <select id="product" name="product_id" style="width: 300px">
+        <option value=""></option>
+        @foreach ($products as $product)
+            <option value="{{ $product->id }}">{{ $product->name }}</option>
+        @endforeach
+    </select>
+
+    @foreach ($products as $product)
+        <form method="POST" action="{{ route('products.destroy', $product) }}" data-confirm="Hapus {{ $product->name }}?">
+            @csrf
+            @method('DELETE')
+            <button>Hapus {{ $product->name }}</button>
+        </form>
+    @endforeach
+
+    @push('scripts')
+        <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+        <script>
+            // pilihan yang bisa dicari
+            $('#product').select2({ placeholder: 'Ketik nama produk', allowClear: true });
+
+            // tanya dulu sebelum form dengan data-confirm terkirim
+            document.querySelectorAll('form[data-confirm]').forEach((form) => {
+                form.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+                    const result = await Swal.fire({
+                        title: form.dataset.confirm,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, hapus',
+                        cancelButtonText: 'Batal',
+                    });
+                    if (result.isConfirmed) form.submit();
+                });
+            });
+
+            // pesan sukses di pojok, hilang sendiri
+            @if (session('success'))
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: @js(session('success')), timer: 3000, showConfirmButton: false });
+            @endif
+        </script>
+    @endpush
+</x-layout>
+```
+
+<Explain title="Cara kerja konfirmasi hapus">
+
+1. Form yang perlu ditanya diberi `data-confirm="Hapus Kopi?"`.
+2. Saat dikirim, `event.preventDefault()` menahannya dulu.
+3. `Swal.fire` menampilkan pertanyaan. `await` menunggu jawabannya.
+4. Kalau ya, `form.submit()` mengirim formnya.
+
+Taruh script-nya di layout, dan semua form dengan `data-confirm` ikut memakainya.
+
+</Explain>
+
+<Explain title="Cara kerja Select2">
+
+`$('#product')` adalah cara jQuery menunjuk elemen dengan `id="product"`. Jadi jQuery harus dimuat **sebelum** Select2.
+
+`<option value="">` yang kosong di awal wajib ada supaya tulisan `placeholder` muncul.
+
+Di dalam modal Bootstrap kolom pencariannya tidak bisa diketik? Tambahkan `dropdownParent: $('#productModal')`.
+
+</Explain>
+
+<Explain title="Kapan toast muncul?">
+
+Hanya kalau controller mengirim `->with('success', '...')`. `@js(...)` mengubah teks PHP jadi teks JavaScript yang aman, termasuk kalau isinya punya tanda kutip.
+
+</Explain>
+
+`<x-layout>` harus punya `@stack('styles')` dan `@stack('scripts')`, lihat kartu [Blade](/laravel/blade).
+
+## Route
+
+```php title="routes/web.php"
+use App\Models\Product;
+
+Route::get('/products/plugins', fn () => view('products.plugins', ['products' => Product::orderBy('name')->get()]))->name('products.plugins');
+```
+
+Ditaruh **di atas** `Route::resource('products', ...)`.
+
+## Ingat
+
+- `$ is not defined`: jQuery belum dimuat, atau dimuat setelah Select2.
+- Semua diambil dari CDN, jadi butuh internet.
+- Tanpa library: `onsubmit="return confirm('Hapus?')"` sudah cukup untuk kebanyakan tes.

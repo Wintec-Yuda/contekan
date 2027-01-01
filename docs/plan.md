@@ -98,7 +98,8 @@ Sama di semua framework, supaya gampang dibandingkan.
 4. Dipakai latihan tes, lalu rapikan.
 5. 16 kartu Laravel tambahan untuk tes, penjelasan di semua kartu, dan dicocokkan dengan Laravel 9. Selesai 2027-01-01.
 6. 13 kartu Laravel lagi: bekal tes (soal logika, SQL, PHP dasar, urutan kerja) dan fitur yang sering diminta (persetujuan, policy, dashboard, Bootstrap, DataTables). Selesai 2027-01-01.
-7. NestJS dengan topic yang sama. Ditunda: kode dan 25 draf kartu ada di laptop, belum di-commit, kartunya belum dicek di browser.
+7. 10 kartu Laravel lagi: stok, booking, keranjang, riwayat, notifikasi, lupa password, dokumen, service, debug, dan plugin tampilan. Selesai 2027-01-01.
+8. NestJS dengan topic yang sama. Ditunda: kode dan 25 draf kartu ada di laptop, belum di-commit, kartunya belum dicek di browser.
 
 ## Sudah diputuskan (2027-01-01)
 - Laravel 13 dengan PHP 8.3 ke atas. Kode yang sama juga dites di Laravel 9, yang berbeda ditulis di kartunya.

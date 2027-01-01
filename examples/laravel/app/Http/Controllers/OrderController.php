@@ -57,6 +57,7 @@ class OrderController extends Controller
         });
 
         SendOrderEmail::dispatch($order);
+        $request->session()->forget('cart'); // kosongkan keranjang
 
         return redirect()->route('orders.create')->with('success', "Pesanan {$order->number} tersimpan.");
     }

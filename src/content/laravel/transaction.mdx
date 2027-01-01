@@ -186,6 +186,8 @@ Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
 
 Form-nya ada di kartu [Form dengan baris dinamis](/laravel/dynamic-rows). Keduanya ditaruh di dalam `Route::middleware('auth')`, karena pesanan butuh `$request->user()`.
 
+Perlu riwayat stok? Lihat [Stok masuk dan keluar](/laravel/stock-history). Perlu keranjang dulu? Lihat [Keranjang belanja](/laravel/cart).
+
 ## Ingat
 
 - Error di dalam transaksi jangan ditangkap `try/catch` lalu didiamkan, karena datanya tetap tersimpan.

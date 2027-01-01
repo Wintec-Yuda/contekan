@@ -49,6 +49,16 @@ Tahap 1 dikerjakan dulu, tahap 2 setelah tahap 1 terasa enak dipakai. Tanda - be
 | dashboard-chart  | Filter tanggal, angka ringkasan, grafik                      | selesai | -      | -  |
 | bootstrap-modal  | Layout Bootstrap, tambah dan ubah di modal                   | selesai | -      | -  |
 | datatables       | Tabel dengan data dari server                                | selesai | -      | -  |
+| stock-history    | Kartu stok: masuk, keluar, sisa                              | selesai | -      | -  |
+| booking          | Pesan ruangan, tolak jadwal bentrok                          | selesai | -      | -  |
+| cart             | Keranjang di session sampai jadi pesanan                     | selesai | -      | -  |
+| activity-log     | Siapa mengubah apa, otomatis lewat trait                     | selesai | -      | -  |
+| notifications    | Lonceng dan daftar notifikasi                                | selesai | -      | -  |
+| forgot-password  | Tautan lewat email, password baru                            | selesai | -      | -  |
+| documents        | Banyak file, file rahasia, unduh oleh pemilik                | selesai | -      | -  |
+| service-repository | Letak kode, service, repository, bind                        | selesai | -      | -  |
+| debug-speed      | dd, log, N+1, cache, index                                   | selesai | -      | -  |
+| ui-plugins       | SweetAlert2, Select2, toast                                  | selesai | -      | -  |
 | deploy           | Perintah saat rilis, cache, izin folder                      | 2       | 2      | 2  |
 
 ## Frontend

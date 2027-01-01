@@ -278,6 +278,8 @@ Route::put('/leave-requests/{leaveRequest}/review', [LeaveReviewController::clas
 
 Keduanya ditaruh di dalam `Route::middleware('auth')`. Pengecekan adminnya ada di policy.
 
+Pemohon perlu diberi tahu hasilnya? Lihat [Notifikasi](/laravel/notifications). Perlu dicek bentrok jadwalnya? Lihat [Booking tanpa bentrok](/laravel/booking).
+
 ## Ingat
 
 - Menyetujui yang juga mengubah stok atau saldo? Bungkus keduanya dengan [transaksi](/laravel/transaction).

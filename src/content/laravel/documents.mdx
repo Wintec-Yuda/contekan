@@ -1,0 +1,163 @@
+export const card = {
+	title: "Banyak file dan file rahasia",
+	summary: "Unggah beberapa file sekaligus, dan hanya pemiliknya yang bisa mengunduh.",
+	group: "Fitur",
+	keywords: ["upload", "banyak file", "multiple", "dokumen", "private", "rahasia", "download", "unduh", "pdf", "ktp", "lampiran", "storage"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/filesystem",
+};
+
+Untuk satu gambar yang boleh dilihat semua orang, lihat [Upload gambar](/laravel/file-upload).
+
+## Tabel
+
+```bash
+php artisan make:model Document -m
+php artisan make:controller DocumentController
+```
+
+```php title="database/migrations/..._create_documents_table.php" from="database/migrations/2027_01_02_100006_create_documents_table.php"
+Schema::create('documents', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+    $table->string('name'); // nama asli, untuk ditampilkan
+    $table->string('path'); // letak filenya di storage
+    $table->unsignedInteger('size'); // dalam byte
+    $table->timestamps();
+});
+```
+
+```php title="app/Models/Document.php"
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+protected $fillable = ['user_id', 'name', 'path', 'size'];
+
+public function user(): BelongsTo
+{
+    return $this->belongsTo(User::class);
+}
+```
+
+## Controller
+
+```php title="app/Http/Controllers/DocumentController.php"
+use App\Models\Document;
+use Illuminate\Support\Facades\Storage;
+
+public function index(Request $request)
+{
+    return view('documents.index', [
+        'documents' => Document::where('user_id', $request->user()->id)->latest('id')->get(),
+    ]);
+}
+
+public function store(Request $request)
+{
+    $request->validate([
+        'files' => ['required', 'array', 'max:5'], // paling banyak 5 file
+        'files.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'], // setiap file 5 MB
+    ]);
+
+    foreach ($request->file('files') as $file) {
+        Document::create([
+            'user_id' => $request->user()->id,
+            'name' => $file->getClientOriginalName(),
+            'path' => $file->store('documents', 'local'), // local: tidak bisa dibuka dari luar
+            'size' => $file->getSize(),
+        ]);
+    }
+
+    return back()->with('success', 'File disimpan.');
+}
+
+public function show(Request $request, Document $document)
+{
+    abort_if($document->user_id !== $request->user()->id, 403);
+
+    return Storage::disk('local')->download($document->path, $document->name);
+}
+
+public function destroy(Request $request, Document $document)
+{
+    abort_if($document->user_id !== $request->user()->id, 403);
+
+    Storage::disk('local')->delete($document->path);
+    $document->delete();
+
+    return back()->with('success', 'File dihapus.');
+}
+```
+
+<Explain title="Apa beda disk public dan local?">
+
+| Disk | Letaknya | Bisa dibuka lewat alamat? |
+| --- | --- | --- |
+| `public` | `storage/app/public` | Ya, oleh siapa saja |
+| `local` | `storage/app/private`, atau `storage/app` di Laravel 9 dan 10 | Tidak |
+
+KTP, kontrak, dan slip gaji memakai `local`. Unduhnya lewat controller, supaya pemiliknya bisa diperiksa dulu.
+
+</Explain>
+
+<Explain title="Arti files dan files.*">
+
+- `files`: daftarnya. Wajib ada, paling banyak 5.
+- `files.*`: **setiap** file di dalamnya. Jenis dan ukurannya diperiksa satu per satu.
+
+Nama asli hanya untuk ditampilkan. Nama di storage dibuat acak oleh `store()`, jadi dua file bernama `ktp.jpg` tidak saling menimpa.
+
+</Explain>
+
+## Tampilan
+
+```blade title="resources/views/documents/index.blade.php"
+<x-layout title="Dokumen saya">
+    <form method="POST" action="{{ route('documents.store') }}" enctype="multipart/form-data">
+        @csrf
+        <input type="file" name="files[]" multiple accept=".pdf,.jpg,.jpeg,.png" aria-label="Pilih file">
+        @foreach ($errors->all() as $message)
+            <p role="alert">{{ $message }}</p>
+        @endforeach
+        <button>Unggah</button>
+    </form>
+
+    @forelse ($documents as $document)
+        <div>
+            <a href="{{ route('documents.show', $document) }}">{{ $document->name }}</a>
+            ({{ number_format($document->size / 1024, 0, ',', '.') }} KB)
+            <form method="POST" action="{{ route('documents.destroy', $document) }}">
+                @csrf
+                @method('DELETE')
+                <button>Hapus</button>
+            </form>
+        </div>
+    @empty
+        <p>Belum ada file.</p>
+    @endforelse
+</x-layout>
+```
+
+`<x-layout>` dan `<x-input>` ada di kartu [Blade](/laravel/blade).
+
+<Explain title="Yang wajib ada di form">
+
+- `enctype="multipart/form-data"`: tanpa ini file tidak terkirim.
+- `name="files[]"`: tanda `[]` supaya semuanya sampai.
+- `multiple`: boleh memilih lebih dari satu.
+
+</Explain>
+
+## Route
+
+```php title="routes/web.php"
+use App\Http\Controllers\DocumentController;
+
+Route::resource('documents', DocumentController::class)->only(['index', 'store', 'show', 'destroy']);
+```
+
+Ditaruh di dalam grup `auth`.
+
+## Ingat
+
+- PHP punya batas sendiri: `upload_max_filesize` untuk satu file dan `post_max_size` untuk semuanya. Lihat dengan `php -i | grep max`.
+- Mau dibuka di browser, bukan diunduh: `Storage::disk('local')->response($document->path)`.

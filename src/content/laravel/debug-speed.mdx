@@ -1,0 +1,103 @@
+export const card = {
+	title: "Cari bug dan percepat",
+	summary: "Melihat isi data, membaca query yang jalan, lalu cache dan index.",
+	group: "Dasar",
+	keywords: ["debug", "dd", "dump", "log", "query log", "lambat", "n+1", "lazy loading", "cache", "index", "optimasi", "performance", "toSql", "error"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/logging",
+};
+
+## Lihat isinya
+
+| Tulis | Gunanya |
+| --- | --- |
+| `dd($data)` | Tampilkan lalu berhenti |
+| `dump($data)` | Tampilkan, lanjut jalan |
+| `dd($request->all())` | Apa yang dikirim form? |
+| `@dd($products)` | Di dalam Blade |
+| `dd($query->toSql(), $query->getBindings())` | SQL dan nilainya |
+| `$query->dd()` | Sama, lebih singkat |
+| `php artisan tinker` | Coba kode tanpa membuat halaman |
+
+<Explain title="Urutan mencari bug">
+
+1. Baca pesan error baris paling atas, lalu cari di kartu [Pesan error](/laravel/common-errors).
+2. `dd('sampai sini')` di awal method. Tidak muncul? Route-nya salah, atau validasinya gagal.
+3. `dd($request->all())`. Kosong? Periksa atribut `name` di form.
+4. `dd($data)` setelah query. Kosong? Periksa syarat `where`.
+5. Pindahkan `dd` ke bawah sampai ketemu baris yang hasilnya salah.
+
+</Explain>
+
+## Tulis ke log
+
+Untuk kode yang tidak punya halaman, seperti job dan jadwal. Hasilnya di `storage/logs/laravel.log`.
+
+```php title="Catat ke log" from="tests/Feature/WorkflowTest.php"
+use Illuminate\Support\Facades\Log;
+
+Log::info('Stok diubah', ['product_id' => $id, 'stock' => 5]);
+```
+
+## Query terlalu banyak
+
+```php title="Dua query, berapa pun jumlah produknya" from="tests/Feature/WorkflowTest.php"
+$products = Product::with('category')->get();
+$names = $products->map(fn ($product) => $product->category->name);
+```
+
+<Explain title="Kenapa with() lebih cepat?">
+
+Untuk 100 produk:
+
+| Kode | Jumlah query |
+| --- | --- |
+| `Product::all()` lalu `$product->category->name` di dalam perulangan | 101 |
+| `Product::with('category')->get()` | 2 |
+
+Masalah ini namanya N+1. Hitung sendiri dengan `DB::enableQueryLog();` sebelum kodenya, lalu `dd(DB::getQueryLog());` setelahnya.
+
+Supaya langsung ketahuan, taruh `Model::preventLazyLoading(! app()->isProduction());` di `boot()` milik `AppServiceProvider`. Relasi yang lupa di-`with` akan error di laptop, tapi tidak di server.
+
+</Explain>
+
+## Simpan hasil dengan cache
+
+```php title="Simpan 10 menit" from="tests/Feature/WorkflowTest.php"
+$categories = Cache::remember('categories', now()->addMinutes(10), fn () => Category::orderBy('name')->pluck('name', 'id')->all());
+```
+
+```php title="Buang setelah data berubah" from="tests/Feature/WorkflowTest.php"
+Cache::forget('categories'); // panggil setelah datanya diubah
+```
+
+<Explain title="Kapan perlu cache?">
+
+Untuk data yang sering dibaca dan jarang berubah, misalnya daftar kategori atau angka dashboard.
+
+Isian `remember`: nama, berapa lama, dan fungsi yang dijalankan kalau belum tersimpan. Simpan array atau angka, seperti hasil `all()`, bukan model utuh.
+
+Datanya sudah diubah tapi halaman masih lama? `forget`-nya lupa dipanggil. Hapus semua cache: `php artisan cache:clear`.
+
+</Explain>
+
+## Index di database
+
+```php title="Di dalam migration" version="contoh"
+$table->index('ordered_on');
+$table->index(['status', 'ordered_on']); // sering disaring bersama
+```
+
+<Explain title="Kolom mana yang diberi index?">
+
+Yang sering dipakai di `where`, `orderBy`, dan `join`. Seperti indeks di belakang buku: langsung ke halamannya, tidak membaca dari awal.
+
+`id`, kolom `unique`, dan `foreignId()->constrained()` di MySQL sudah punya index sendiri. Pencarian `like '%kopi%'` tidak terbantu, karena awalan katanya tidak diketahui.
+
+</Explain>
+
+## Ingat
+
+- Ambil seperlunya: `paginate(20)`, bukan `all()`. Hitung dengan `count()` di query, bukan `get()->count()`.
+- Hapus semua `dd` sebelum dikirim.
+- `.env` diubah tapi tidak berpengaruh? `php artisan config:clear`.

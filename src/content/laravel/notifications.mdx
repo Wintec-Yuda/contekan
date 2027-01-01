@@ -1,0 +1,149 @@
+export const card = {
+	title: "Notifikasi di dalam aplikasi",
+	summary: "Lonceng dengan jumlah yang belum dibaca, dan halaman daftar notifikasi.",
+	group: "Fitur",
+	keywords: ["notifikasi", "notification", "lonceng", "bell", "belum dibaca", "unread", "pemberitahuan", "database notification"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/notifications#database-notifications",
+};
+
+## Tabel
+
+```bash
+php artisan make:notifications-table
+php artisan migrate
+php artisan make:notification LeaveReviewed
+php artisan make:controller NotificationController
+```
+
+Laravel 9 dan 10: `php artisan notifications:table`.
+
+## Isi notifikasinya
+
+```php title="app/Notifications/LeaveReviewed.php"
+use App\Models\LeaveRequest;
+
+public function __construct(public LeaveRequest $leaveRequest) {}
+
+public function via($notifiable): array
+{
+    return ['database']; // tambah 'mail' untuk ikut dikirim lewat email
+}
+
+public function toArray($notifiable): array
+{
+    return [
+        'message' => "Cuti kamu {$this->leaveRequest->status->label()}",
+        'url' => route('leave-requests.show', $this->leaveRequest),
+    ];
+}
+```
+
+<Explain title="Cara membaca class ini">
+
+- `via()`: lewat mana dikirim. `database` berarti disimpan di tabel `notifications`.
+- Mau lewat email juga? Tulis `['database', 'mail']` dan tambah method `toMail()`. Contohnya sudah ada di file yang dibuat artisan.
+- `toArray()`: isi yang disimpan. Bebas, nanti dibaca dengan `$notification->data['message']`.
+
+Contohnya memakai pengajuan cuti dari kartu [Persetujuan](/laravel/approval). Ganti dengan datamu.
+
+</Explain>
+
+## Kirim
+
+```php title="Setelah keputusan disimpan" from="app/Http/Controllers/LeaveReviewController.php"
+$leaveRequest->user->notify(new LeaveReviewed($leaveRequest->fresh())); // beri tahu pemohonnya
+```
+
+<Explain title="Kirim ke banyak orang">
+
+Untuk semua admin:
+
+`Notification::send(User::where('role', 'admin')->get(), new LeaveReviewed($leaveRequest));`
+
+Butuh `use Illuminate\Support\Facades\Notification;`. Model User sudah punya `notify()` karena memakai trait `Notifiable`.
+
+</Explain>
+
+## Lonceng
+
+```blade title="resources/views/components/notification-bell.blade.php"
+@auth
+    @php($count = auth()->user()->unreadNotifications()->count())
+    <a href="{{ route('notifications.index') }}">Notifikasi @if ($count) ({{ $count }}) @endif</a>
+@endauth
+```
+
+Taruh `<x-notification-bell />` di layout.
+
+## Halaman
+
+```php title="app/Http/Controllers/NotificationController.php"
+public function index(Request $request)
+{
+    return view('notifications.index', ['notifications' => $request->user()->notifications()->paginate(20)]);
+}
+
+public function update(Request $request, string $id)
+{
+    $notification = $request->user()->notifications()->findOrFail($id); // hanya miliknya sendiri
+    $notification->markAsRead();
+
+    return redirect($notification->data['url']);
+}
+
+public function readAll(Request $request)
+{
+    $request->user()->unreadNotifications()->update(['read_at' => now()]);
+
+    return back();
+}
+```
+
+```blade title="resources/views/notifications/index.blade.php"
+<x-layout title="Notifikasi">
+    <form method="POST" action="{{ route('notifications.read-all') }}">
+        @csrf
+        <button>Tandai semua sudah dibaca</button>
+    </form>
+
+    @forelse ($notifications as $notification)
+        <form method="POST" action="{{ route('notifications.update', $notification->id) }}">
+            @csrf
+            @method('PUT')
+            <button>{{ $notification->read_at ? '' : '● ' }}{{ $notification->data['message'] }}</button>
+            <small>{{ $notification->created_at->diffForHumans() }}</small>
+        </form>
+    @empty
+        <p>Belum ada notifikasi.</p>
+    @endforelse
+    {{ $notifications->links() }}
+</x-layout>
+```
+
+`<x-layout>` dan `<x-input>` ada di kartu [Blade](/laravel/blade).
+
+<Explain title="Kenapa dicari lewat $request->user()?">
+
+`$request->user()->notifications()->findOrFail($id)` hanya mencari di notifikasi miliknya. Kalau id milik orang lain dimasukkan, hasilnya 404.
+
+`unreadNotifications()` berarti yang `read_at`-nya masih kosong.
+
+</Explain>
+
+## Route
+
+```php title="routes/web.php"
+use App\Http\Controllers\NotificationController;
+
+Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+Route::put('/notifications/{id}', [NotificationController::class, 'update'])->name('notifications.update');
+```
+
+Ditaruh di dalam grup `auth`.
+
+## Ingat
+
+- Jumlahnya baru berubah setelah halaman dimuat ulang. Yang langsung berubah butuh WebSocket, dan jarang diminta saat tes.
+- Pesan disimpan sebagai teks jadi. Kalau datanya berubah, notifikasi lama tidak ikut berubah.

@@ -1,0 +1,162 @@
+export const card = {
+	title: "Riwayat perubahan",
+	summary: "Catat otomatis siapa yang menambah, mengubah, atau menghapus data.",
+	group: "Fitur",
+	keywords: ["activity log", "audit", "riwayat", "history", "log", "trait", "siapa mengubah", "jejak", "audit trail"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/eloquent#events",
+};
+
+## Tabel
+
+```bash
+php artisan make:model ActivityLog -m
+php artisan make:controller ActivityLogController
+```
+
+```php title="database/migrations/..._create_activity_logs_table.php" from="database/migrations/2027_01_02_100004_create_activity_logs_table.php"
+Schema::create('activity_logs', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
+    $table->string('action', 20); // created, updated, deleted
+    $table->morphs('subject'); // data apa yang diubah
+    $table->json('changes')->nullable();
+    $table->timestamps();
+});
+```
+
+```php title="app/Models/ActivityLog.php"
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+
+protected $fillable = ['user_id', 'action', 'changes'];
+
+protected $casts = ['changes' => 'array'];
+
+public function user(): BelongsTo
+{
+    return $this->belongsTo(User::class);
+}
+
+public function subject(): MorphTo
+{
+    return $this->morphTo();
+}
+```
+
+## Pencatat otomatis
+
+Buat sendiri folder dan filenya.
+
+```php title="app/Models/Concerns/LogsActivity.php"
+namespace App\Models\Concerns;
+
+use App\Models\ActivityLog;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+
+trait LogsActivity
+{
+    protected static function bootLogsActivity(): void // dijalankan otomatis oleh Laravel
+    {
+        static::created(fn ($model) => $model->logActivity('created'));
+        static::deleted(fn ($model) => $model->logActivity('deleted'));
+        static::updated(function ($model) {
+            $changes = [];
+            foreach ($model->getChanges() as $column => $new) {
+                if (! in_array($column, ['updated_at', 'password', 'remember_token'])) {
+                    $changes[$column] = ['old' => $model->getOriginal($column), 'new' => $new];
+                }
+            }
+
+            if ($changes) {
+                $model->logActivity('updated', $changes);
+            }
+        });
+    }
+
+    public function activityLogs(): MorphMany
+    {
+        return $this->morphMany(ActivityLog::class, 'subject');
+    }
+
+    public function logActivity(string $action, ?array $changes = null): void
+    {
+        $this->activityLogs()->create(['user_id' => auth()->id(), 'action' => $action, 'changes' => $changes]);
+    }
+}
+```
+
+<Explain title="Apa itu trait, dan kapan kode ini jalan?">
+
+Trait adalah kumpulan method yang bisa dipasang ke banyak class.
+
+Method bernama `boot` ditambah nama trait, di sini `bootLogsActivity`, dijalankan otomatis oleh Laravel. Isinya menitipkan kode ke kejadian `created`, `updated`, dan `deleted`.
+
+- `getChanges()`: kolom yang baru saja berubah, dengan nilai barunya.
+- `getOriginal('price')`: nilai sebelum diubah.
+
+Hasilnya di kolom `changes`: `{"price": {"old": 8000, "new": 9000}}`.
+
+</Explain>
+
+## Pasang ke model
+
+```php title="app/Models/Product.php"
+use App\Models\Concerns\LogsActivity;
+
+use HasFactory, LogsActivity;
+```
+
+Baris `use` pertama di atas class, yang kedua di dalam class. Ulangi di model lain yang mau dicatat.
+
+## Halaman
+
+```php title="app/Http/Controllers/ActivityLogController.php"
+use App\Models\ActivityLog;
+
+public function index()
+{
+    return view('activity-logs.index', [
+        'logs' => ActivityLog::with('user')->latest('id')->paginate(20),
+    ]);
+}
+```
+
+```blade title="resources/views/activity-logs/index.blade.php"
+<x-layout title="Riwayat perubahan">
+    <table>
+        <tr><th>Waktu</th><th>Oleh</th><th>Kejadian</th><th>Perubahan</th></tr>
+        @forelse ($logs as $log)
+            <tr>
+                <td>{{ $log->created_at->format('d-m-Y H:i') }}</td>
+                <td>{{ $log->user?->name ?? 'Sistem' }}</td>
+                <td>{{ ['created' => 'Menambah', 'updated' => 'Mengubah', 'deleted' => 'Menghapus'][$log->action] }} {{ class_basename($log->subject_type) }} #{{ $log->subject_id }}</td>
+                <td>
+                    @foreach ($log->changes ?? [] as $column => $change)
+                        <div>{{ $column }}: {{ $change['old'] ?? 'kosong' }} → {{ $change['new'] ?? 'kosong' }}</div>
+                    @endforeach
+                </td>
+            </tr>
+        @empty
+            <tr><td colspan="4">Belum ada riwayat.</td></tr>
+        @endforelse
+    </table>
+    {{ $logs->links() }}
+</x-layout>
+```
+
+`<x-layout>` dan `<x-input>` ada di kartu [Blade](/laravel/blade).
+
+```php title="routes/web.php"
+use App\Http\Controllers\ActivityLogController;
+
+Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+```
+
+Ditaruh di dalam grup admin, lihat [Login dan role](/laravel/auth-roles).
+
+## Ingat
+
+- Ubah dan hapus massal tidak tercatat, misalnya `Product::where(...)->update(...)`. Begitu juga `DB::table(...)`.
+- Kolom rahasia jangan ikut dicatat. Tambahkan namanya di daftar `in_array`.
+- Boleh memakai package? `composer require spatie/laravel-activitylog` mengerjakan hal yang sama.

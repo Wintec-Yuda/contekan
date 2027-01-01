@@ -1,0 +1,135 @@
+export const card = {
+	title: "Service dan repository",
+	summary: "Pindahkan isi controller yang panjang ke tempatnya masing-masing.",
+	group: "Dasar",
+	keywords: ["service", "repository", "pattern", "interface", "dependency injection", "bind", "clean code", "struktur", "solid", "invokable", "controller"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/container",
+};
+
+## Kode ini ditaruh di mana?
+
+| Isinya | Tempatnya | Kartu |
+| --- | --- | --- |
+| Aturan input | Form Request | [Validasi](/laravel/validation) |
+| Siapa yang boleh | Policy atau middleware | [Hanya pemilik yang boleh](/laravel/policy) |
+| Query yang dipakai berulang | Scope di model | [Isi model](/laravel/model-features) |
+| Langkah kerja, misalnya ubah stok | Service | Di bawah ini |
+| Pekerjaan yang lama | Job | [Antrean dan jadwal](/laravel/queue-schedule) |
+| Menerima dan menjawab permintaan | Controller | [CRUD](/laravel/crud) |
+
+## Service
+
+Class biasa berisi langkah kerja. Buat sendiri di folder `app/Services`. Contoh lengkapnya `StockService` di kartu [Stok masuk dan keluar](/laravel/stock-history), dipakai seperti ini:
+
+```php title="app/Http/Controllers/StockMovementController.php"
+public function store(Request $request, Product $product, StockService $stock)
+{
+    $data = $request->validate([
+        'type' => ['required', 'in:in,out'],
+        'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
+        'note' => ['nullable', 'string', 'max:255'],
+    ]);
+
+    $stock->move($product, $data['type'], $data['quantity'], $data['note'] ?? null);
+
+    return back()->with('success', 'Stok dicatat.');
+}
+```
+
+<Explain title="Apa untungnya dipisah?">
+
+- Controller tinggal tiga langkah: periksa input, panggil service, jawab.
+- Langkah yang sama bisa dipanggil dari API, perintah artisan, atau import Excel.
+- Lebih mudah dites.
+
+Kalau isinya cuma satu baris, misalnya `Product::create($data)`, biarkan di controller. Service tidak perlu.
+
+</Explain>
+
+## Repository
+
+Query dikumpulkan di satu class, di belakang sebuah interface. Pakai kalau soal tesnya meminta "repository pattern".
+
+```php title="app/Repositories/ProductRepository.php"
+namespace App\Repositories;
+
+use Illuminate\Support\Collection;
+
+interface ProductRepository
+{
+    public function lowStock(int $limit): Collection;
+}
+```
+
+```php title="app/Repositories/EloquentProductRepository.php"
+namespace App\Repositories;
+
+use App\Models\Product;
+use Illuminate\Support\Collection;
+
+class EloquentProductRepository implements ProductRepository
+{
+    public function lowStock(int $limit): Collection
+    {
+        return Product::where('stock', '<=', $limit)->orderBy('stock')->get(['id', 'name', 'stock']);
+    }
+}
+```
+
+```php title="app/Providers/AppServiceProvider.php"
+use App\Repositories\EloquentProductRepository;
+use App\Repositories\ProductRepository;
+
+public function register(): void
+{
+    $this->app->bind(ProductRepository::class, EloquentProductRepository::class);
+}
+```
+
+<Explain title="Apa itu interface dan bind?">
+
+- **Interface**: daftar method yang harus ada, tanpa isi.
+- **implements**: class ini berjanji punya semua method itu.
+- **bind**: kalau ada yang meminta `ProductRepository`, beri `EloquentProductRepository`.
+
+Jadi controller tidak tahu datanya dari mana. Saat dites, isinya bisa diganti dengan yang palsu.
+
+</Explain>
+
+```bash
+php artisan make:controller LowStockController --invokable
+```
+
+```php title="app/Http/Controllers/LowStockController.php"
+use App\Repositories\ProductRepository;
+
+public function __invoke(ProductRepository $products)
+{
+    return $products->lowStock(5);
+}
+```
+
+```php title="routes/web.php"
+use App\Http\Controllers\LowStockController;
+
+Route::get('/products/low-stock', LowStockController::class)->name('products.low-stock');
+```
+
+<Explain title="Apa itu __invoke?">
+
+Controller yang isinya hanya satu aksi. Di route cukup ditulis nama class-nya, tanpa nama method.
+
+</Explain>
+
+## Ganti dengan yang palsu saat tes
+
+```php title="Di dalam tes" from="tests/Feature/WorkflowTest.php"
+$this->mock(ProductRepository::class)->shouldReceive('lowStock')->with(5)->andReturn(collect([['name' => 'Palsu']]));
+$this->getJson('/products/low-stock')->assertJsonPath('0.name', 'Palsu');
+```
+
+## Ingat
+
+- Error `Target [App\Repositories\ProductRepository] is not instantiable`? Baris `bind`-nya belum ada.
+- Eloquent sendiri sudah rapi. Jangan membuat repository untuk semua tabel kalau tidak diminta.

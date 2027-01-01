@@ -1,0 +1,205 @@
+export const card = {
+	title: "Stok masuk dan keluar",
+	summary: "Catat setiap perubahan stok: kapan, berapa, oleh siapa, dan sisanya.",
+	group: "Fitur",
+	keywords: ["stok", "stock", "barang masuk", "barang keluar", "inventory", "gudang", "kartu stok", "mutasi", "riwayat stok", "stock opname"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/queries#pessimistic-locking",
+};
+
+## Tabel
+
+```bash
+php artisan make:model StockMovement -m
+php artisan make:controller StockMovementController
+```
+
+```php title="database/migrations/..._create_stock_movements_table.php" from="database/migrations/2027_01_02_100001_create_stock_movements_table.php"
+Schema::create('stock_movements', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('product_id')->constrained()->cascadeOnDelete();
+    $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
+    $table->string('type', 3); // in atau out
+    $table->unsignedInteger('quantity');
+    $table->unsignedInteger('stock_after'); // stok setelah perubahan ini
+    $table->string('note')->nullable();
+    $table->timestamps();
+});
+```
+
+<Explain title="Kenapa menyimpan stock_after?">
+
+Supaya sisa di setiap baris langsung terbaca, tanpa menghitung dari awal:
+
+| type | quantity | stock_after | note |
+| --- | --- | --- | --- |
+| in | 15 | 15 | Kiriman |
+| out | 12 | 3 | Terjual |
+
+Kolom `stock` di tabel produk tetap ada. Isinya selalu sama dengan `stock_after` paling akhir.
+
+</Explain>
+
+## Model
+
+```php title="app/Models/StockMovement.php"
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+protected $fillable = ['user_id', 'type', 'quantity', 'stock_after', 'note'];
+
+public function product(): BelongsTo
+{
+    return $this->belongsTo(Product::class);
+}
+
+public function user(): BelongsTo
+{
+    return $this->belongsTo(User::class);
+}
+```
+
+```php title="app/Models/Product.php"
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+public function stockMovements(): HasMany
+{
+    return $this->hasMany(StockMovement::class);
+}
+```
+
+## Mengubah stok
+
+Buat sendiri folder dan filenya.
+
+```php title="app/Services/StockService.php"
+namespace App\Services;
+
+use App\Models\Product;
+use App\Models\StockMovement;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class StockService
+{
+    public function move(Product $product, string $type, int $quantity, ?string $note = null): StockMovement
+    {
+        return DB::transaction(function () use ($product, $type, $quantity, $note) {
+            $product = Product::lockForUpdate()->findOrFail($product->id); // baca stok terbaru, yang lain menunggu
+            $after = $type === 'in' ? $product->stock + $quantity : $product->stock - $quantity;
+
+            if ($after < 0) {
+                throw ValidationException::withMessages(['quantity' => "Stok tinggal {$product->stock}."]);
+            }
+
+            $product->update(['stock' => $after]);
+
+            return $product->stockMovements()->create([
+                'user_id' => auth()->id(),
+                'type' => $type,
+                'quantity' => $quantity,
+                'stock_after' => $after,
+                'note' => $note,
+            ]);
+        });
+    }
+}
+```
+
+<Explain title="Kenapa dibungkus transaction dan lockForUpdate?">
+
+Ada dua penyimpanan: stok produk dan catatannya. `DB::transaction` membuat keduanya tersimpan, atau tidak sama sekali.
+
+`lockForUpdate` mencegah dua orang membaca stok yang sama bersamaan. Tanpa itu, stok 5 yang diambil 3 dan 4 pada saat yang sama bisa lolos dua-duanya.
+
+Dipisah ke service supaya bisa dipanggil dari mana saja. Penjelasannya di kartu [Service dan repository](/laravel/service-repository).
+
+</Explain>
+
+## Controller
+
+```php title="app/Http/Controllers/StockMovementController.php"
+use App\Models\Product;
+use App\Services\StockService;
+
+public function index(Product $product)
+{
+    return view('products.stock', [
+        'product' => $product,
+        'movements' => $product->stockMovements()->with('user')->latest('id')->paginate(20),
+    ]);
+}
+
+public function store(Request $request, Product $product, StockService $stock)
+{
+    $data = $request->validate([
+        'type' => ['required', 'in:in,out'],
+        'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
+        'note' => ['nullable', 'string', 'max:255'],
+    ]);
+
+    $stock->move($product, $data['type'], $data['quantity'], $data['note'] ?? null);
+
+    return back()->with('success', 'Stok dicatat.');
+}
+```
+
+<Explain title="Dari mana $stock di parameter?">
+
+Laravel membuatnya sendiri karena tipenya ditulis `StockService $stock`. Kamu tidak perlu `new StockService`.
+
+</Explain>
+
+```blade title="resources/views/products/stock.blade.php"
+<x-layout title="Stok {{ $product->name }}">
+    <p>Stok sekarang: {{ $product->stock }}</p>
+
+    <form method="POST" action="{{ route('products.stock.store', $product) }}">
+        @csrf
+        <label>Jenis
+            <select name="type">
+                <option value="in" @selected(old('type') === 'in')>Masuk</option>
+                <option value="out" @selected(old('type') === 'out')>Keluar</option>
+            </select>
+        </label>
+        <x-input name="quantity" label="Jumlah" type="number" min="1" />
+        <x-input name="note" label="Catatan" />
+        <button>Simpan</button>
+    </form>
+
+    <table>
+        <tr><th>Tanggal</th><th>Masuk</th><th>Keluar</th><th>Sisa</th><th>Catatan</th><th>Oleh</th></tr>
+        @forelse ($movements as $movement)
+            <tr>
+                <td>{{ $movement->created_at->format('d-m-Y H:i') }}</td>
+                <td>{{ $movement->type === 'in' ? $movement->quantity : '' }}</td>
+                <td>{{ $movement->type === 'out' ? $movement->quantity : '' }}</td>
+                <td>{{ $movement->stock_after }}</td>
+                <td>{{ $movement->note }}</td>
+                <td>{{ $movement->user?->name }}</td>
+            </tr>
+        @empty
+            <tr><td colspan="6">Belum ada catatan.</td></tr>
+        @endforelse
+    </table>
+    {{ $movements->links() }}
+</x-layout>
+```
+
+`<x-layout>` dan `<x-input>` ada di kartu [Blade](/laravel/blade).
+
+## Route
+
+```php title="routes/web.php"
+use App\Http\Controllers\StockMovementController;
+
+Route::get('/products/{product}/stock', [StockMovementController::class, 'index'])->name('products.stock.index');
+Route::post('/products/{product}/stock', [StockMovementController::class, 'store'])->name('products.stock.store');
+```
+
+Ditaruh di dalam grup `auth`.
+
+## Ingat
+
+- Stok **hanya** diubah lewat `StockService`. Kalau form produk juga bisa mengubah stok, catatannya tidak cocok lagi.
+- Barang terjual lewat [Transaksi](/laravel/transaction) juga perlu dicatat: ganti `decrement` dengan `move($product, 'out', $jumlah, $order->number)`.
+- Salah catat? Jangan dihapus. Tambah catatan kebalikannya.
