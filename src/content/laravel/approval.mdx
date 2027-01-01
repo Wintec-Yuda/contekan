@@ -32,7 +32,7 @@ Schema::create('leave_requests', function (Blueprint $table) {
 
 <Explain title="Kenapa ada reviewed_by dan reviewed_at?">
 
-Untuk mencatat **siapa** yang memutuskan dan **kapan**. Pemberi tes sering menanyakan ini.
+Untuk mencatat **siapa** yang memutuskan dan **kapan**. Berguna kalau nanti ada yang bertanya.
 
 `constrained('users')` ditulis karena nama kolomnya bukan `user_id`, jadi Laravel tidak bisa menebak tabelnya.
 

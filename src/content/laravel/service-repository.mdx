@@ -49,7 +49,7 @@ Kalau isinya cuma satu baris, misalnya `Product::create($data)`, biarkan di cont
 
 ## Repository
 
-Query dikumpulkan di satu class, di belakang sebuah interface. Pakai kalau soal tesnya meminta "repository pattern".
+Query dikumpulkan di satu class, di belakang sebuah interface. Pakai kalau project-nya memang memakai "repository pattern".
 
 ```php title="app/Repositories/ProductRepository.php"
 namespace App\Repositories;
@@ -122,7 +122,7 @@ Controller yang isinya hanya satu aksi. Di route cukup ditulis nama class-nya, t
 
 </Explain>
 
-## Ganti dengan yang palsu saat tes
+## Ganti dengan yang palsu di PHPUnit
 
 ```php title="Di dalam tes" from="tests/Feature/WorkflowTest.php"
 $this->mock(ProductRepository::class)->shouldReceive('lowStock')->with(5)->andReturn(collect([['name' => 'Palsu']]));

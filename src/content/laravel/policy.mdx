@@ -117,6 +117,6 @@ Tombolnya hanya muncul untuk yang berhak.
 
 ## Ingat
 
-- Menyembunyikan tombol saja tidak cukup. Orang bisa mengganti angka di alamat, misalnya `/leave-requests/5` jadi `/leave-requests/6`. Ini sering diperiksa saat tes.
+- Menyembunyikan tombol saja tidak cukup. Orang bisa mengganti angka di alamat, misalnya `/leave-requests/5` jadi `/leave-requests/6`.
 - Untuk menyimpan, isi pemiliknya dari server: `$request->user()->leaveRequests()->create($data)`, bukan dari input tersembunyi.
 - Laravel 9 dan 10 juga bisa menulis `$this->authorize('view', $leaveRequest)`. Di Laravel 11 ke atas pakai `Gate::authorize`.

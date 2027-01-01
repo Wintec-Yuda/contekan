@@ -7,6 +7,19 @@ export const card = {
 	docs: "https://laravel.com/docs/13.x/controllers#resource-controllers",
 };
 
+<Explain title="Kode ini ditempel di mana?">
+
+Nama file ada di atas setiap kotak kode. Isinya potongan, bukan file lengkap:
+
+- Baris `use App\...;` ditaruh di **atas**, setelah `namespace`.
+- `public function ...` ditaruh **di dalam** kurung kurawal class.
+- `protected $fillable = ...` juga di dalam class, di bagian atasnya.
+- Isi migration ditaruh di dalam `up()`.
+
+Lalu ganti namanya: `Product` jadi modelmu, `products` jadi tabelmu, `$product` jadi variabelmu. Pakai cari dan ganti di editor, dengan huruf besar dan kecil dibedakan.
+
+</Explain>
+
 ## Siapkan
 
 ```bash
