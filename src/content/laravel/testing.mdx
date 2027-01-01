@@ -71,6 +71,18 @@ $this->postJson('/api/products', [])->assertUnprocessable()->assertJsonPath('err
 $this->deleteJson("/api/products/{$id}")->assertNoContent();
 ```
 
+<Explain title="Cara membaca data.0.category">
+
+Titik berarti masuk ke dalam. Untuk JSON `{"data": [{"category": "Minuman"}]}`:
+
+- `data`: ambil daftarnya.
+- `0`: isi pertama.
+- `category`: kolomnya.
+
+Jadi `assertJsonPath('data.0.category', 'Minuman')` memastikan kategori di baris pertama adalah Minuman.
+
+</Explain>
+
 Login untuk API: `Sanctum::actingAs(User::factory()->create());`
 
 ## Yang sering dipakai

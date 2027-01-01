@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
@@ -38,6 +40,21 @@ class Product extends Model
         return $this->belongsToMany(Tag::class)
             ->withPivot('is_primary') // supaya kolom tambahan ikut terbaca
             ->withTimestamps();
+    }
+
+    public function comments(): MorphMany
+    {
+        return $this->morphMany(Comment::class, 'commentable');
+    }
+
+    protected function priceLabel(): Attribute
+    {
+        return Attribute::get(fn () => 'Rp '.number_format($this->price, 0, ',', '.'));
+    }
+
+    public function scopeAvailable(Builder $query): void
+    {
+        $query->where('stock', '>', 0);
     }
 
     public function scopeFilter(Builder $query, array $filters): void

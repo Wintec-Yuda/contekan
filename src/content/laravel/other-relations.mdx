@@ -1,0 +1,199 @@
+export const card = {
+	title: "Relasi lainnya",
+	summary: "One to One, kategori bertingkat, lewat tabel lain, dan satu tabel untuk banyak model.",
+	group: "Database",
+	keywords: ["one to one", "hasOne", "self relation", "parent", "sub kategori", "hasManyThrough", "polymorphic", "morph", "morphMany", "komentar", "profil", "relasi"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/eloquent-relationships",
+};
+
+Yang paling sering dipakai ada di kartu [One to Many](/laravel/one-to-many) dan [Many to Many](/laravel/many-to-many).
+
+## One to One: satu user, satu profil
+
+```bash
+php artisan make:model Profile -m
+```
+
+```php title="database/migrations/..._create_profiles_table.php" from="database/migrations/2027_01_01_100001_create_profiles_table.php"
+Schema::create('profiles', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete(); // unique: satu user satu profil
+    $table->string('phone', 20)->nullable();
+    $table->text('address')->nullable();
+    $table->timestamps();
+});
+```
+
+```php title="app/Models/User.php"
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+public function profile(): HasOne
+{
+    return $this->hasOne(Profile::class)->withDefault(); // belum ada: profil kosong, bukan null
+}
+```
+
+```php title="app/Models/Profile.php"
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+protected $fillable = ['phone', 'address'];
+
+public function user(): BelongsTo
+{
+    return $this->belongsTo(User::class);
+}
+```
+
+```php title="Simpan dan ambil" from="tests/Feature/RelationTest.php"
+$user->profile()->updateOrCreate([], ['phone' => '0812345', 'address' => 'Malang']); // belum ada: dibuat, sudah ada: diubah
+$phone = $user->fresh()->profile->phone;
+```
+
+<Explain title="Kenapa updateOrCreate-nya diawali []?">
+
+Array pertama adalah syarat pencarian. Karena dipanggil lewat `$user->profile()`, syarat `user_id` sudah terisi sendiri, jadi dikosongkan.
+
+`withDefault()` membuat `$user->profile->phone` tidak error saat profilnya belum ada. Hasilnya `null`.
+
+</Explain>
+
+## Kategori di dalam kategori
+
+```bash
+php artisan make:migration add_parent_id_to_categories_table
+```
+
+```php title="database/migrations/..._add_parent_id_to_categories_table.php" from="database/migrations/2027_01_01_100002_add_parent_id_to_categories_table.php"
+Schema::table('categories', function (Blueprint $table) {
+    $table->foreignId('parent_id')->nullable()->constrained('categories')->nullOnDelete();
+});
+```
+
+```php title="Tambahkan parent_id" from="app/Models/Category.php"
+protected $fillable = ['name', 'parent_id'];
+```
+
+```php title="app/Models/Category.php"
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+public function parent(): BelongsTo
+{
+    return $this->belongsTo(Category::class, 'parent_id');
+}
+
+public function children(): HasMany
+{
+    return $this->hasMany(Category::class, 'parent_id');
+}
+```
+
+```php title="Ambil" from="tests/Feature/RelationTest.php"
+// hanya yang paling atas, sekalian anaknya
+$categories = Category::whereNull('parent_id')->with('children')->get();
+```
+
+<Explain title="Seperti apa isi tabelnya?">
+
+| id | name | parent_id |
+| --- | --- | --- |
+| 1 | Makanan | kosong |
+| 2 | Kue | 1 |
+| 3 | Gorengan | 1 |
+
+Kue dan Gorengan menunjuk ke Makanan di tabel yang sama. Yang `parent_id`-nya kosong adalah kategori paling atas.
+
+Nama kolomnya ditulis di `belongsTo(Category::class, 'parent_id')`, karena Laravel tidak bisa menebaknya. Pola yang sama dipakai untuk atasan dan bawahan di tabel pegawai.
+
+</Explain>
+
+## Lewat tabel lain
+
+```php title="app/Models/Category.php"
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+
+public function orderItems(): HasManyThrough
+{
+    return $this->hasManyThrough(OrderItem::class, Product::class); // kategori, lewat produk, ke barang terjual
+}
+```
+
+```php title="Pakai" from="tests/Feature/RelationTest.php"
+$sold = $category->orderItems()->sum('quantity'); // semua barang terjual di kategori ini
+```
+
+<Explain title="Kapan perlu hasManyThrough?">
+
+Kategori tidak berhubungan langsung dengan barang terjual. Jalurnya: kategori → produk → barang terjual.
+
+`hasManyThrough(tujuan, perantara)` melompati produknya. Syaratnya dua kali One to Many, seperti di sini.
+
+</Explain>
+
+## Satu tabel komentar untuk banyak model
+
+```bash
+php artisan make:model Comment -m
+```
+
+```php title="database/migrations/..._create_comments_table.php" from="database/migrations/2027_01_01_100003_create_comments_table.php"
+Schema::create('comments', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+    $table->morphs('commentable'); // commentable_type dan commentable_id
+    $table->text('body');
+    $table->timestamps();
+});
+```
+
+```php title="app/Models/Comment.php"
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+
+protected $fillable = ['body'];
+
+public function user(): BelongsTo
+{
+    return $this->belongsTo(User::class);
+}
+
+public function commentable(): MorphTo
+{
+    return $this->morphTo();
+}
+```
+
+```php title="app/Models/Product.php"
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+
+public function comments(): MorphMany
+{
+    return $this->morphMany(Comment::class, 'commentable');
+}
+```
+
+```php title="Simpan dan ambil" from="tests/Feature/RelationTest.php"
+$product->comments()->create(['body' => 'Enak']);
+$comments = $product->comments()->with('user')->latest()->get();
+$owner = Comment::first()->commentable; // kembali ke produknya
+```
+
+<Explain title="Apa isi commentable?">
+
+| id | commentable_type | commentable_id | body |
+| --- | --- | --- | --- |
+| 1 | App\Models\Product | 10 | Enak |
+| 2 | App\Models\Order | 3 | Cepat sampai |
+
+Dua kolom itu mencatat komentar ini milik **model apa** dan **id berapa**. Jadi satu tabel cukup untuk produk, pesanan, dan lainnya.
+
+Model lain yang mau punya komentar cukup menyalin method `comments()`. Isi `user_id`-nya otomatis, caranya di kartu [Isi model](/laravel/model-features).
+
+</Explain>
+
+## Ingat
+
+- Satu model hanya dipakai satu tabel? Jangan pakai polymorphic, cukup One to Many.
+- Komentar tidak ikut terhapus saat produknya dihapus, karena tidak ada foreign key. Hapus sendiri di `booted()`.
+- Semua relasi di sini tetap bisa memakai `with()`, `withCount()`, dan `whereHas()`.

@@ -1,0 +1,285 @@
+export const card = {
+	title: "Persetujuan (approval)",
+	summary: "Pengajuan dengan status menunggu, disetujui, atau ditolak. Contohnya cuti pegawai.",
+	group: "Fitur",
+	keywords: ["approval", "persetujuan", "approve", "reject", "tolak", "status", "enum", "cuti", "pengajuan", "workflow", "leave request"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/eloquent-mutators#enum-casting",
+};
+
+## Tabel
+
+```bash
+php artisan make:model LeaveRequest -m
+php artisan make:controller LeaveRequestController
+php artisan make:controller LeaveReviewController
+```
+
+```php title="database/migrations/..._create_leave_requests_table.php" from="database/migrations/2027_01_01_100004_create_leave_requests_table.php"
+Schema::create('leave_requests', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+    $table->date('start_date');
+    $table->date('end_date');
+    $table->string('reason');
+    $table->string('status', 20)->default('pending')->index();
+    $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
+    $table->dateTime('reviewed_at')->nullable();
+    $table->string('review_note')->nullable();
+    $table->timestamps();
+});
+```
+
+<Explain title="Kenapa ada reviewed_by dan reviewed_at?">
+
+Untuk mencatat **siapa** yang memutuskan dan **kapan**. Pemberi tes sering menanyakan ini.
+
+`constrained('users')` ditulis karena nama kolomnya bukan `user_id`, jadi Laravel tidak bisa menebak tabelnya.
+
+</Explain>
+
+## Status dengan enum
+
+Buat sendiri folder dan filenya. Butuh PHP 8.1 ke atas.
+
+```php title="app/Enums/LeaveStatus.php"
+namespace App\Enums;
+
+enum LeaveStatus: string
+{
+    case Pending = 'pending';
+    case Approved = 'approved';
+    case Rejected = 'rejected';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Pending => 'Menunggu',
+            self::Approved => 'Disetujui',
+            self::Rejected => 'Ditolak',
+        };
+    }
+}
+```
+
+<Explain title="Apa untungnya enum?">
+
+Pilihannya hanya tiga itu. Salah ketik `LeaveStatus::Aproved` langsung error, sedangkan `'aproved'` diam-diam tersimpan.
+
+- `->value`: isi di database, misalnya `approved`.
+- `->label()`: teks untuk ditampilkan, misalnya Disetujui.
+
+PHP 8.0 ke bawah? Pakai teks biasa, dan tulis labelnya dengan `match` di Blade atau accessor.
+
+</Explain>
+
+## Model
+
+```php title="app/Models/LeaveRequest.php"
+use App\Enums\LeaveStatus;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+protected $fillable = ['start_date', 'end_date', 'reason'];
+
+protected $attributes = ['status' => 'pending'];
+
+protected $casts = [
+    'start_date' => 'date',
+    'end_date' => 'date',
+    'reviewed_at' => 'datetime',
+    'status' => LeaveStatus::class,
+];
+
+public function user(): BelongsTo
+{
+    return $this->belongsTo(User::class);
+}
+
+public function reviewer(): BelongsTo
+{
+    return $this->belongsTo(User::class, 'reviewed_by');
+}
+
+protected function days(): Attribute
+{
+    return Attribute::get(fn () => (int) $this->start_date->diffInDays($this->end_date) + 1);
+}
+```
+
+```php title="app/Models/User.php"
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+public function leaveRequests(): HasMany
+{
+    return $this->hasMany(LeaveRequest::class);
+}
+```
+
+<Explain title="Kenapa status tidak ada di $fillable?">
+
+Supaya pemohon tidak bisa menyetujui sendiri dengan menyelipkan `status=approved` di form.
+
+- `$attributes`: nilai awal sebelum tersimpan.
+- `'status' => LeaveStatus::class` di `$casts`: teks dari database langsung jadi enum.
+- `days`: selisih tanggal ditambah 1, karena hari pertama ikut dihitung. 30 Januari sampai 1 Februari adalah 3 hari.
+
+</Explain>
+
+## Ajukan
+
+```php title="app/Http/Controllers/LeaveRequestController.php"
+use App\Models\LeaveRequest;
+
+public function store(Request $request)
+{
+    $data = $request->validate([
+        'start_date' => ['required', 'date', 'after_or_equal:today'],
+        'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+        'reason' => ['required', 'string', 'max:255'],
+    ]);
+
+    $request->user()->leaveRequests()->create($data);
+
+    return redirect()->route('leave-requests.index')->with('success', 'Pengajuan dikirim.');
+}
+```
+
+Isi `index()`, `show()`, dan `destroy()` ada di kartu [Hanya pemilik yang boleh](/laravel/policy).
+
+```blade title="resources/views/leave-requests/index.blade.php"
+<x-layout title="Pengajuan cuti">
+    <form method="POST" action="{{ route('leave-requests.store') }}">
+        @csrf
+        <x-input name="start_date" label="Mulai" type="date" />
+        <x-input name="end_date" label="Selesai" type="date" />
+        <x-input name="reason" label="Alasan" />
+        <button>Ajukan</button>
+    </form>
+
+    <table>
+        <thead>
+            <tr><th>Nama</th><th>Tanggal</th><th>Lama</th><th>Status</th><th>Aksi</th></tr>
+        </thead>
+        <tbody>
+            @forelse ($leaveRequests as $leaveRequest)
+                <tr>
+                    <td>{{ $leaveRequest->user->name }}</td>
+                    <td>{{ $leaveRequest->start_date->format('d-m-Y') }} sampai {{ $leaveRequest->end_date->format('d-m-Y') }}</td>
+                    <td>{{ $leaveRequest->days }} hari</td>
+                    <td>{{ $leaveRequest->status->label() }}</td>
+                    <td>
+                        <a href="{{ route('leave-requests.show', $leaveRequest) }}">Lihat</a>
+                        @can('delete', $leaveRequest)
+                            <form method="POST" action="{{ route('leave-requests.destroy', $leaveRequest) }}">
+                                @csrf
+                                @method('DELETE')
+                                <button>Batalkan</button>
+                            </form>
+                        @endcan
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="5">Belum ada pengajuan.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    {{ $leaveRequests->links() }}
+</x-layout>
+```
+
+## Setujui atau tolak
+
+```php title="app/Http/Controllers/LeaveReviewController.php"
+use App\Enums\LeaveStatus;
+use App\Models\LeaveRequest;
+use Illuminate\Support\Facades\Gate;
+
+public function update(Request $request, LeaveRequest $leaveRequest)
+{
+    Gate::authorize('review', $leaveRequest);
+
+    $data = $request->validate([
+        'status' => ['required', 'in:approved,rejected'],
+        'review_note' => ['nullable', 'required_if:status,rejected', 'string', 'max:255'],
+    ]);
+
+    $updated = LeaveRequest::whereKey($leaveRequest->id)
+        ->where('status', LeaveStatus::Pending->value) // hanya yang belum diputuskan
+        ->update([
+            'status' => $data['status'],
+            'review_note' => $data['review_note'] ?? null,
+            'reviewed_by' => $request->user()->id,
+            'reviewed_at' => now(),
+        ]);
+
+    if ($updated === 0) {
+        return back()->withErrors(['status' => 'Pengajuan ini sudah diputuskan.']);
+    }
+
+    return back()->with('success', 'Keputusan disimpan.');
+}
+```
+
+<Explain title="Kenapa where status pending lagi?">
+
+Misal dua admin membuka pengajuan yang sama. Yang pertama menyetujui, yang kedua menolak satu detik kemudian.
+
+Dengan `where('status', 'pending')`, yang kedua tidak mengubah apa pun. `$updated` bernilai 0, lalu muncul pesan "sudah diputuskan".
+
+`required_if:status,rejected`: catatan wajib diisi hanya kalau ditolak.
+
+</Explain>
+
+```blade title="resources/views/leave-requests/show.blade.php"
+<x-layout :title="'Cuti '.$leaveRequest->user->name">
+    <p>{{ $leaveRequest->reason }} ({{ $leaveRequest->days }} hari)</p>
+    <p>Status: {{ $leaveRequest->status->label() }}</p>
+
+    @if ($leaveRequest->reviewer)
+        <p>Diputuskan {{ $leaveRequest->reviewer->name }}, {{ $leaveRequest->reviewed_at->format('d-m-Y H:i') }}</p>
+        <p>{{ $leaveRequest->review_note }}</p>
+    @endif
+
+    @error('status')
+        <p role="alert">{{ $message }}</p>
+    @enderror
+
+    @can('review', $leaveRequest)
+        @if ($leaveRequest->status === App\Enums\LeaveStatus::Pending)
+            <form method="POST" action="{{ route('leave-requests.review', $leaveRequest) }}">
+                @csrf
+                @method('PUT')
+                <x-input name="review_note" label="Catatan, wajib kalau ditolak" />
+                <button name="status" value="approved">Setujui</button>
+                <button name="status" value="rejected">Tolak</button>
+            </form>
+        @endif
+    @endcan
+</x-layout>
+```
+
+<Explain title="Dua tombol di satu form?">
+
+Hanya tombol yang diklik yang terkirim. Karena keduanya bernama `status`, controller menerima `approved` atau `rejected`.
+
+</Explain>
+
+## Route
+
+```php title="routes/web.php"
+use App\Http\Controllers\LeaveRequestController;
+use App\Http\Controllers\LeaveReviewController;
+
+Route::resource('leave-requests', LeaveRequestController::class)->only(['index', 'show', 'store', 'destroy']);
+Route::put('/leave-requests/{leaveRequest}/review', [LeaveReviewController::class, 'update'])->name('leave-requests.review');
+```
+
+Keduanya ditaruh di dalam `Route::middleware('auth')`. Pengecekan adminnya ada di policy.
+
+## Ingat
+
+- Menyetujui yang juga mengubah stok atau saldo? Bungkus keduanya dengan [transaksi](/laravel/transaction).
+- Lebih dari satu tingkat persetujuan? Buat tabel `approvals` sendiri, satu baris per keputusan.
+- Filter status di daftar: `->when($request->status, fn ($query, $status) => $query->where('status', $status))`.

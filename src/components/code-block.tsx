@@ -14,7 +14,7 @@ export async function CodeBlock({ children }: ComponentProps<"pre">) {
 	const { className, title, children: source = "" } = (children as CodeElement).props;
 	const code = source.trimEnd();
 	const lang = className?.replace("language-", "") ?? "text";
-	const kind = lang === "bash" ? "terminal" : title?.includes("/") || title?.startsWith(".env") ? "file" : "example";
+	const kind = lang === "bash" ? "terminal" : /\/|^\.env|^[\w.]+\.(json|ts)\b/.test(title ?? "") ? "file" : "example";
 	// Warna dua tema sekaligus, dipilih lewat CSS di globals.css.
 	const html = await codeToHtml(code, { lang, themes: { light: "github-light-high-contrast", dark: "github-dark-high-contrast" }, defaultColor: false });
 

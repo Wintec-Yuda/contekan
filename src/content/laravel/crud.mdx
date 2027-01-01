@@ -172,6 +172,21 @@ Browser hanya mengenal GET dan POST, jadi `@method('PUT')` menitipkan method asl
 </form>
 ```
 
+<Explain title="Kenapa hapus memakai form, bukan tautan?">
+
+Tautan selalu mengirim GET. Menghapus harus memakai DELETE, supaya data tidak terhapus hanya karena alamatnya terbuka.
+
+- `@method('DELETE')`: browser hanya bisa GET dan POST, jadi method aslinya dititipkan di sini.
+- `confirm(...)`: kotak tanya. Kalau dibatalkan, hasilnya `false` dan form tidak terkirim.
+
+</Explain>
+
+## Lanjutannya
+
+- Halaman daftar: [Pencarian dan pagination](/laravel/list-query).
+- Tambah dan ubah di jendela kecil: [Bootstrap dan modal](/laravel/bootstrap-modal).
+- Hanya pemiliknya yang boleh mengubah: [Hanya pemilik yang boleh](/laravel/policy).
+
 ## Ingat
 
 - Kolom yang tidak tersimpan padahal tidak ada error biasanya belum ada di `$fillable`.

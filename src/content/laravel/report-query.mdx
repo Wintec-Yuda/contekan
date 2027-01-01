@@ -18,6 +18,20 @@ $average = Product::avg('price');
 $highest = Product::max('price');
 ```
 
+<Explain title="Hasilnya berupa apa?">
+
+Langsung satu angka, tidak perlu `get()`. Contoh dengan harga 18000, 8000, dan 15000:
+
+| Tulis | Hasil |
+| --- | --- |
+| `Product::count()` | 3 |
+| `Product::avg('price')` | 13666.67 |
+| `Product::max('price')` | 18000 |
+
+Syarat ditaruh sebelumnya: `Product::where('stock', 0)->count()`.
+
+</Explain>
+
 ## Total per kategori
 
 ```php title="Kategori tanpa produk tetap muncul" from="tests/Feature/QueryTest.php"
@@ -112,6 +126,8 @@ $rows = DB::select('SELECT name, price FROM products WHERE price > ? ORDER BY pr
 ```
 
 Perlu `use Illuminate\Support\Facades\DB;`. Hasilnya array berisi object, dibaca dengan `$row->name`.
+
+Mau ditampilkan sebagai grafik? Lihat kartu [Dashboard dan grafik](/laravel/dashboard-chart).
 
 ## Ingat
 

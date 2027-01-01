@@ -1,0 +1,122 @@
+export const card = {
+	title: "Hanya pemilik yang boleh",
+	summary: "Batasi data per orang: melihat, mengubah, atau menghapus hanya miliknya sendiri.",
+	group: "Fitur",
+	keywords: ["policy", "gate", "authorize", "can", "hak akses", "pemilik", "milik sendiri", "403", "otorisasi", "authorization", "idor"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/authorization",
+};
+
+Role membatasi **halaman**, policy membatasi **data**. Contoh ini memakai pengajuan cuti dari kartu [Persetujuan](/laravel/approval).
+
+## Aturannya
+
+```bash
+php artisan make:policy LeaveRequestPolicy --model=LeaveRequest
+```
+
+```php title="app/Policies/LeaveRequestPolicy.php"
+use App\Enums\LeaveStatus;
+use App\Models\LeaveRequest;
+use App\Models\User;
+
+public function view(User $user, LeaveRequest $leaveRequest): bool
+{
+    return $user->id === $leaveRequest->user_id || $user->role === 'admin';
+}
+
+public function delete(User $user, LeaveRequest $leaveRequest): bool
+{
+    return $user->id === $leaveRequest->user_id && $leaveRequest->status === LeaveStatus::Pending;
+}
+
+public function review(User $user, LeaveRequest $leaveRequest): bool
+{
+    return $user->role === 'admin' && $user->id !== $leaveRequest->user_id; // tidak boleh menyetujui punya sendiri
+}
+```
+
+<Explain title="Cara membaca policy">
+
+Setiap method menjawab satu pertanyaan dengan `true` atau `false`:
+
+| Method | Pertanyaannya |
+| --- | --- |
+| `view` | Boleh melihat? Pemiliknya, atau admin |
+| `delete` | Boleh membatalkan? Pemiliknya, selama belum diputuskan |
+| `review` | Boleh memutuskan? Admin, tapi bukan pengajuannya sendiri |
+
+`$user` diisi otomatis dengan yang sedang login. Nama `LeaveRequestPolicy` membuat Laravel tahu ini untuk model `LeaveRequest`, tidak perlu didaftarkan.
+
+Hapus method bawaan yang tidak dipakai.
+
+</Explain>
+
+## Di controller
+
+```php title="app/Http/Controllers/LeaveRequestController.php"
+use App\Models\LeaveRequest;
+use Illuminate\Support\Facades\Gate;
+
+public function show(LeaveRequest $leaveRequest)
+{
+    Gate::authorize('view', $leaveRequest);
+
+    return view('leave-requests.show', ['leaveRequest' => $leaveRequest]);
+}
+
+public function destroy(LeaveRequest $leaveRequest)
+{
+    Gate::authorize('delete', $leaveRequest);
+
+    $leaveRequest->delete();
+
+    return redirect()->route('leave-requests.index')->with('success', 'Pengajuan dibatalkan.');
+}
+```
+
+`Gate::authorize` menghentikan dengan error 403 kalau jawabannya `false`.
+
+## Daftar hanya berisi miliknya
+
+```php title="app/Http/Controllers/LeaveRequestController.php"
+public function index(Request $request)
+{
+    $user = $request->user();
+
+    $leaveRequests = LeaveRequest::with('user')
+        ->when($user->role !== 'admin', fn ($query) => $query->where('user_id', $user->id))
+        ->latest('id')
+        ->paginate(10);
+
+    return view('leave-requests.index', ['leaveRequests' => $leaveRequests]);
+}
+```
+
+<Explain title="Kenapa di daftar tidak pakai policy?">
+
+Policy memeriksa satu data. Untuk daftar, saring langsung di query supaya data orang lain tidak ikut terambil.
+
+`when(bukan admin, ...)`: admin melihat semuanya, yang lain hanya miliknya.
+
+</Explain>
+
+## Di Blade
+
+```blade title="resources/views/leave-requests/index.blade.php"
+@can('delete', $leaveRequest)
+    <form method="POST" action="{{ route('leave-requests.destroy', $leaveRequest) }}">
+        @csrf
+        @method('DELETE')
+        <button>Batalkan</button>
+    </form>
+@endcan
+```
+
+Tombolnya hanya muncul untuk yang berhak.
+
+## Ingat
+
+- Menyembunyikan tombol saja tidak cukup. Orang bisa mengganti angka di alamat, misalnya `/leave-requests/5` jadi `/leave-requests/6`. Ini sering diperiksa saat tes.
+- Untuk menyimpan, isi pemiliknya dari server: `$request->user()->leaveRequests()->create($data)`, bukan dari input tersembunyi.
+- Laravel 9 dan 10 juga bisa menulis `$this->authorize('view', $leaveRequest)`. Di Laravel 11 ke atas pakai `Gate::authorize`.

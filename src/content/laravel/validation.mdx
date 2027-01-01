@@ -80,6 +80,14 @@ public function store(ProductRequest $request)
 }
 ```
 
+<Explain title="Kenapa tidak ada pengecekan di sini?">
+
+Cukup menulis `ProductRequest $request`, bukan `Request $request`. Laravel menjalankan `rules()` sebelum masuk ke `store()`.
+
+`validated()` hanya berisi kolom yang ada di `rules()`. Kalau pengguna menyelipkan kolom lain, kolom itu terbuang.
+
+</Explain>
+
 Untuk form kecil, langsung di controller:
 
 ```php title="app/Http/Controllers/LoginController.php"
@@ -88,6 +96,14 @@ $credentials = $request->validate([
     'password' => ['required'],
 ]);
 ```
+
+<Explain title="Apa yang terjadi kalau tidak lolos?">
+
+Baris di bawah `validate()` tidak dijalankan. Pengguna otomatis kembali ke form, membawa pesan error dan isian tadi.
+
+Pesan sendiri ditaruh di isian kedua: `$request->validate([...], ['email.required' => 'Email wajib diisi.'])`. Kuncinya gabungan nama kolom dan aturannya.
+
+</Explain>
 
 ## Tampilkan error
 
@@ -117,6 +133,10 @@ $credentials = $request->validate([
 | Wajib kalau kolom lain berisi nilai tertentu | `required_if:status,paid` |
 | Daftar, dan isi setiap barisnya | `array`, lalu kunci `items.*.qty` |
 | Gambar maksimal 2 MB | `image`, `max:2048` |
+| Nomor telepon | `regex:/^08[0-9]{8,11}$/` |
+| Angka saja, jumlahnya tetap | `digits:16` |
+| Beda dengan kolom lain | `different:from_id` |
+| Ya atau tidak | `boolean` |
 
 ## Ingat
 

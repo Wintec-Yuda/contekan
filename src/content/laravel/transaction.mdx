@@ -63,6 +63,17 @@ public function items(): HasMany
 }
 ```
 
+<Explain title="Untuk apa $casts?">
+
+Database menyimpan semuanya sebagai teks atau angka. `$casts` mengubahnya saat dibaca:
+
+- `'date'`: bisa langsung `$order->ordered_on->format('d-m-Y')`. Tanpa ini, `format()` error karena isinya teks.
+- `'boolean'`: 1 dan 0 jadi `true` dan `false`.
+
+`user()` memakai `belongsTo` karena `user_id` ada di tabel ini. `items()` memakai `hasMany` karena `order_id` ada di tabel `order_items`.
+
+</Explain>
+
 Model `Order` juga memakai `SoftDeletes`, caranya di kartu [Soft delete](/laravel/soft-delete).
 
 ## Simpan semuanya

@@ -21,6 +21,14 @@ class Order extends Model
     use HasFactory, SoftDeletes;
 ```
 
+<Explain title="Kenapa use ditulis dua kali?">
+
+Nama trait dipisah koma dalam satu baris: `use HasFactory, SoftDeletes;`. Baris `use Illuminate\...` tetap di atas class.
+
+Setelah ini `delete()` otomatis berubah perilakunya. Controller tidak perlu diubah.
+
+</Explain>
+
 Tidak memakai factory? Tulis `use SoftDeletes;` saja.
 
 ## Pakai

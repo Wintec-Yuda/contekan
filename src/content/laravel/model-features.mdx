@@ -1,0 +1,120 @@
+export const card = {
+	title: "Isi model: accessor, scope, event",
+	summary: "Kolom buatan, merapikan isi sebelum disimpan, query yang bisa dipakai ulang, dan kode yang jalan otomatis.",
+	group: "Database",
+	keywords: ["accessor", "mutator", "attribute", "scope", "event", "observer", "booted", "creating", "casts", "hidden", "model", "isDirty"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/eloquent-mutators",
+};
+
+## Accessor: kolom buatan
+
+```php title="app/Models/Product.php"
+use Illuminate\Database\Eloquent\Casts\Attribute;
+
+protected function priceLabel(): Attribute
+{
+    return Attribute::get(fn () => 'Rp '.number_format($this->price, 0, ',', '.'));
+}
+```
+
+<Explain title="Cara memakainya">
+
+Di Blade tulis `{{ $product->price_label }}`, hasilnya `Rp 18.000`. Method-nya `priceLabel`, dipanggil `price_label`.
+
+Kolom ini tidak ada di database, jadi tidak bisa dipakai di `where` atau `orderBy`. Supaya ikut muncul di JSON, tambahkan `protected $appends = ['price_label'];`.
+
+Cara lama yang masih jalan: `public function getPriceLabelAttribute()`.
+
+</Explain>
+
+## Mutator: rapikan sebelum disimpan
+
+```php title="app/Models/Tag.php"
+use Illuminate\Database\Eloquent\Casts\Attribute;
+
+protected function name(): Attribute
+{
+    return Attribute::make(
+        set: fn (string $value) => ucfirst(trim($value)), // "  promo" tersimpan "Promo"
+    );
+}
+```
+
+<Explain title="Kapan kode ini jalan?">
+
+Setiap kali `name` diisi, lewat `create()`, `update()`, atau `$tag->name = '...'`. Yang masuk database adalah hasil `set`.
+
+`trim` membuang spasi di pinggir, `ucfirst` membuat huruf pertama besar.
+
+</Explain>
+
+## Scope: query dengan nama
+
+```php title="app/Models/Product.php"
+use Illuminate\Database\Eloquent\Builder;
+
+public function scopeAvailable(Builder $query): void
+{
+    $query->where('stock', '>', 0);
+}
+```
+
+<Explain title="Cara memanggilnya">
+
+Tanpa kata `scope`: `Product::available()->orderBy('name')->get()`.
+
+Bisa juga disambung ke relasi: `$category->products()->available()->get()`. Contoh dengan isian ada di `scopeFilter`, kartu [Pencarian dan pagination](/laravel/list-query).
+
+</Explain>
+
+## Event: jalan otomatis
+
+```php title="app/Models/Comment.php"
+protected static function booted(): void
+{
+    static::creating(function (Comment $comment) {
+        $comment->user_id ??= auth()->id(); // penulisnya yang sedang login
+    });
+}
+```
+
+<Explain title="Event apa saja yang ada?">
+
+| Event | Kapan |
+| --- | --- |
+| `creating`, `created` | Sebelum dan sesudah data baru dibuat |
+| `updating`, `updated` | Sebelum dan sesudah diubah |
+| `saving`, `saved` | Dibuat maupun diubah |
+| `deleting`, `deleted` | Sebelum dan sesudah dihapus |
+
+- `??=`: isi hanya kalau masih kosong.
+- `auth()->id()`: id pengguna yang sedang login.
+
+Kalau isinya banyak, pindahkan ke observer: `php artisan make:observer ProductObserver --model=Product`.
+
+</Explain>
+
+## Pengaturan lain di model
+
+| Tulis di dalam class | Gunanya |
+| --- | --- |
+| `protected $table = 'barang';` | Nama tabel tidak mengikuti pola |
+| `protected $primaryKey = 'kode';` | Kunci utamanya bukan `id` |
+| `public $timestamps = false;` | Tidak ada `created_at` dan `updated_at` |
+| `protected $hidden = ['password'];` | Tidak ikut di JSON |
+| `protected $casts = ['is_paid' => 'boolean'];` | Jenis datanya diubah otomatis |
+| `protected $attributes = ['status' => 'draft'];` | Nilai awal |
+
+## Cek perubahan
+
+| Tulis | Artinya |
+| --- | --- |
+| `$product->isDirty('stock')` | Stok sudah diubah tapi belum disimpan |
+| `$product->getOriginal('stock')` | Nilai sebelum diubah |
+| `$product->wasChanged('stock')` | Stok berubah di penyimpanan terakhir |
+
+## Ingat
+
+- Event tidak jalan untuk ubah dan hapus massal, misalnya `Product::where(...)->update(...)`.
+- Memanggil `save()` di dalam `saved` membuat perulangan tanpa akhir.

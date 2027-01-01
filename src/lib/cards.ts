@@ -4,7 +4,7 @@ import path from "node:path";
 import { readHeadings } from "./headings";
 import { frameworks, type FrameworkSlug } from "./frameworks";
 
-export const groups = ["Dasar", "Database", "Fitur", "API", "Tampilan"] as const;
+export const groups = ["Tes coding", "Dasar", "Database", "Fitur", "API", "Tampilan"] as const;
 
 /** Ditulis di awal setiap file kartu: export const card = { ... } */
 export type CardInfo = {

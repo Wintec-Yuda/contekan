@@ -1,0 +1,177 @@
+export const card = {
+	title: "SQL dasar",
+	summary: "Join, group by, subquery, dan soal SQL yang sering keluar, ditulis tanpa Eloquent.",
+	group: "Tes coding",
+	keywords: ["sql", "mysql", "select", "join", "left join", "group by", "having", "subquery", "insert", "update", "delete", "case", "rank", "query", "database", "duplikat", "tertinggi kedua"],
+	tested: "MySQL 9.2",
+	docs: "https://dev.mysql.com/doc/refman/8.4/en/select.html",
+};
+
+Semua contoh memakai dua tabel ini, ditambah `order_items` yang berisi barang terjual:
+
+| products | price | stock | category_id |
+| --- | --- | --- | --- |
+| Kopi | 18000 | 5 | 1 |
+| Teh | 8000 | 10 | 1 |
+| Roti | 15000 | 0 | 2 |
+
+| categories | id |
+| --- | --- |
+| Minuman | 1 |
+| Makanan | 2 |
+| Kosong, belum punya produk | 3 |
+
+Kolom pertama di kedua tabel bernama `name`.
+
+## Urutan menulisnya
+
+`SELECT` → `FROM` → `JOIN` → `WHERE` → `GROUP BY` → `HAVING` → `ORDER BY` → `LIMIT`. Yang tidak perlu dilewati, tapi urutannya tetap.
+
+## Gabung tabel
+
+```sql title="Produk beserta nama kategorinya" from="tests/Feature/SqlTest.php"
+SELECT products.name, categories.name AS category
+FROM products
+JOIN categories ON categories.id = products.category_id
+ORDER BY products.name
+```
+
+```sql title="Produk yang belum pernah terjual" from="tests/Feature/SqlTest.php"
+SELECT products.name
+FROM products
+LEFT JOIN order_items ON order_items.product_id = products.id
+WHERE order_items.id IS NULL
+```
+
+<Explain title="Apa beda JOIN dan LEFT JOIN?">
+
+- `JOIN`: hanya baris yang punya pasangan di **kedua** tabel.
+- `LEFT JOIN`: semua baris tabel kiri tetap ikut. Yang tidak punya pasangan, kolom kanannya `NULL`.
+
+Karena itu `LEFT JOIN` lalu `IS NULL` menemukan yang **tidak punya** pasangan. Di sini hasilnya Roti.
+
+`NULL` dicek dengan `IS NULL`, bukan `= NULL`.
+
+</Explain>
+
+## Hitung per kelompok
+
+```sql title="Jumlah produk dan stok per kategori" from="tests/Feature/SqlTest.php"
+SELECT categories.name, COUNT(products.id) AS product_count, SUM(products.stock) AS stock
+FROM categories
+LEFT JOIN products ON products.category_id = categories.id
+GROUP BY categories.id, categories.name
+ORDER BY product_count DESC
+```
+
+```sql title="Kategori yang punya lebih dari satu produk" from="tests/Feature/SqlTest.php"
+SELECT categories.name
+FROM categories
+JOIN products ON products.category_id = categories.id
+WHERE products.price > 5000
+GROUP BY categories.id, categories.name
+HAVING COUNT(*) > 1
+```
+
+```sql title="Tiga produk terlaris" from="tests/Feature/SqlTest.php"
+SELECT products.name, SUM(order_items.quantity) AS sold
+FROM order_items
+JOIN products ON products.id = order_items.product_id
+GROUP BY products.id, products.name
+ORDER BY sold DESC
+LIMIT 3
+```
+
+<Explain title="WHERE atau HAVING?">
+
+- `WHERE` menyaring baris **sebelum** dikelompokkan: `WHERE products.price > 5000`.
+- `HAVING` menyaring hasil **setelah** dikelompokkan: `HAVING COUNT(*) > 1`.
+
+Kolom di `SELECT` yang bukan hasil hitungan harus ikut ditulis di `GROUP BY`.
+
+`COUNT(*)` menghitung baris. `COUNT(products.id)` melewatkan yang `NULL`, jadi kategori tanpa produk hasilnya 0, bukan 1.
+
+</Explain>
+
+## Query di dalam query
+
+```sql title="Di atas harga rata-rata" from="tests/Feature/SqlTest.php"
+SELECT name
+FROM products
+WHERE price > (SELECT AVG(price) FROM products)
+ORDER BY price DESC
+```
+
+```sql title="Harga tertinggi kedua" from="tests/Feature/SqlTest.php"
+SELECT MAX(price) AS price
+FROM products
+WHERE price < (SELECT MAX(price) FROM products)
+```
+
+```sql title="Produk termahal di setiap kategori" from="tests/Feature/SqlTest.php"
+SELECT name
+FROM (
+    SELECT name, RANK() OVER (PARTITION BY category_id ORDER BY price DESC) AS position
+    FROM products
+) AS ranked
+WHERE position = 1
+ORDER BY name
+```
+
+<Explain title="Cara membaca RANK() OVER">
+
+Memberi nomor peringkat di setiap kelompok:
+
+- `PARTITION BY category_id`: nomornya mulai lagi dari 1 di setiap kategori.
+- `ORDER BY price DESC`: peringkat 1 adalah yang termahal.
+
+| name | category_id | position |
+| --- | --- | --- |
+| Kopi | 1 | 1 |
+| Teh | 1 | 2 |
+| Roti | 2 | 1 |
+
+Lalu `WHERE position = 1` mengambil juaranya. Butuh MySQL 8 atau MariaDB 10.2 ke atas.
+
+</Explain>
+
+## Label dan data kembar
+
+```sql title="Ubah angka jadi label" from="tests/Feature/SqlTest.php"
+SELECT name,
+    CASE
+        WHEN stock = 0 THEN 'Habis'
+        WHEN stock < 5 THEN 'Hampir habis'
+        ELSE 'Tersedia'
+    END AS stock_label
+FROM products
+ORDER BY name
+```
+
+```sql title="Nama yang tercatat lebih dari sekali" from="tests/Feature/SqlTest.php"
+SELECT name, COUNT(*) AS total
+FROM products
+GROUP BY name
+HAVING COUNT(*) > 1
+```
+
+## Tambah, ubah, hapus
+
+```sql title="Tambah" from="tests/Feature/SqlTest.php"
+INSERT INTO categories (name) VALUES ('Camilan'), ('Buah')
+```
+
+```sql title="Ubah" from="tests/Feature/SqlTest.php"
+UPDATE products SET stock = stock + 10 WHERE name = 'Roti'
+```
+
+```sql title="Hapus" from="tests/Feature/SqlTest.php"
+DELETE FROM categories WHERE name = 'Buah'
+```
+
+## Ingat
+
+- `UPDATE` dan `DELETE` tanpa `WHERE` mengenai **semua** baris. Coba dulu dengan `SELECT` dan `WHERE` yang sama.
+- Teks memakai kutip satu: `'Kopi'`.
+- Menjalankannya dari Laravel: `DB::select('...', [$nilai])`, dengan `?` di tempat nilainya. Lihat kartu [Laporan](/laravel/report-query).
+- Cepat atau lambat? Tambahkan `EXPLAIN` di depan. Kolom yang sering dipakai di `WHERE` dan `JOIN` sebaiknya diberi index.

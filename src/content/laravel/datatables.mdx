@@ -1,0 +1,121 @@
+export const card = {
+	title: "DataTables",
+	summary: "Tabel dengan pencarian, urutan, dan halaman otomatis, untuk data sedikit maupun banyak.",
+	group: "Tampilan",
+	keywords: ["datatables", "datatable", "yajra", "jquery", "tabel", "ajax", "server side", "pencarian", "sorting", "pagination"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://yajrabox.com/docs/laravel-datatables/master/introduction",
+};
+
+<Explain title="Perlu DataTables atau cukup paginate?">
+
+Kalau soalnya tidak meminta DataTables, [pencarian dan pagination](/laravel/list-query) biasa sudah cukup dan lebih mudah diperbaiki.
+
+Data di bawah 1.000 baris tidak perlu server: tampilkan semua dengan `@foreach`, lalu `new DataTable('#products');`. Selesai. Langkah di bawah ini untuk data yang banyak.
+
+</Explain>
+
+## Siapkan
+
+```bash
+composer require yajra/laravel-datatables-oracle
+php artisan make:controller ProductTableController
+```
+
+Di Laravel 9: `composer require "yajra/laravel-datatables-oracle:^10.0"`.
+
+## Controller
+
+```php title="app/Http/Controllers/ProductTableController.php"
+use App\Models\Product;
+use Yajra\DataTables\Facades\DataTables;
+
+public function index()
+{
+    return view('products.table');
+}
+
+public function data()
+{
+    $products = Product::with('category')->select('products.*');
+
+    return DataTables::eloquent($products)
+        ->addIndexColumn()
+        ->addColumn('category', fn (Product $product) => $product->category->name)
+        ->editColumn('price', fn (Product $product) => 'Rp '.number_format($product->price, 0, ',', '.'))
+        ->addColumn('action', fn (Product $product) => '<a href="'.route('products.edit', $product).'">Ubah</a>')
+        ->rawColumns(['action']) // hanya kolom ini yang boleh berisi HTML
+        ->toJson();
+}
+```
+
+<Explain title="Arti setiap baris">
+
+- `addIndexColumn()`: nomor urut, namanya `DT_RowIndex`.
+- `addColumn`: kolom yang tidak ada di tabel.
+- `editColumn`: mengubah tampilan kolom yang ada.
+- `rawColumns(['action'])`: boleh berisi HTML. Kolom lain tetap aman, jadi jangan memasukkan kolom berisi teks dari pengguna ke sini.
+- `toJson()`: pencarian, urutan, dan halaman dikerjakan di sini dari permintaan browser.
+
+</Explain>
+
+```php title="routes/web.php"
+use App\Http\Controllers\ProductTableController;
+
+Route::get('/products/table', [ProductTableController::class, 'index'])->name('products.table');
+Route::get('/products/table/data', [ProductTableController::class, 'data'])->name('products.table.data');
+```
+
+Ditaruh **di atas** `Route::resource('products', ...)`.
+
+## Tampilan
+
+```blade title="resources/views/products/table.blade.php"
+<x-layout title="Tabel produk">
+    @push('styles')
+        <link rel="stylesheet" href="https://cdn.datatables.net/2.3.4/css/dataTables.dataTables.min.css">
+    @endpush
+
+    <table id="products">
+        <thead>
+            <tr><th>No</th><th>Nama</th><th>Kategori</th><th>Harga</th><th>Stok</th><th>Aksi</th></tr>
+        </thead>
+    </table>
+
+    @push('scripts')
+        <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+        <script src="https://cdn.datatables.net/2.3.4/js/dataTables.min.js"></script>
+        <script>
+            new DataTable('#products', {
+                processing: true,
+                serverSide: true,
+                ajax: '{{ route('products.table.data') }}',
+                order: [[1, 'asc']],
+                columns: [
+                    { data: 'DT_RowIndex', orderable: false, searchable: false },
+                    { data: 'name' },
+                    { data: 'category', name: 'category.name' },
+                    { data: 'price', searchable: false },
+                    { data: 'stock', searchable: false },
+                    { data: 'action', orderable: false, searchable: false },
+                ],
+            });
+        </script>
+    @endpush
+</x-layout>
+```
+
+<Explain title="Apa beda data dan name?">
+
+- `data`: kunci di JSON yang ditampilkan.
+- `name`: kolom di database yang dicari dan diurutkan. Untuk relasi ditulis `category.name`, dari `with('category')`.
+
+Jumlah isi `columns` harus sama dengan jumlah `<th>`.
+
+</Explain>
+
+## Ingat
+
+- Muncul "DataTables warning: Ajax error"? Buka alamat `/products/table/data` langsung di browser untuk melihat error aslinya.
+- Layout harus punya `@stack('styles')` dan `@stack('scripts')`, lihat kartu [Blade](/laravel/blade).
+- Tombol hapus di kolom aksi perlu form dengan token: sisipkan `csrf_field()` dan `method_field('DELETE')`.

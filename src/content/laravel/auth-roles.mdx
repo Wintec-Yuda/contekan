@@ -170,7 +170,19 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 });
 ```
 
-Lebih dari satu role: `role:admin,staff`.
+<Explain title="Arti guest, auth, dan role:admin">
+
+| Grup | Yang boleh masuk | Kalau tidak boleh |
+| --- | --- | --- |
+| `guest` | Yang belum login | Dipindah ke halaman dalam |
+| `auth` | Yang sudah login | Dipindah ke route bernama `login` |
+| `role:admin` | Login dan role-nya admin | Error 403 |
+
+`throttle:5,1`: paling banyak 5 percobaan per 1 menit, supaya password tidak bisa ditebak terus-menerus.
+
+</Explain>
+
+Lebih dari satu role: `role:admin,staff`. Halaman daftar akun ada di kartu [Daftar akun dan ganti password](/laravel/register-password).
 
 ## Di Blade
 
@@ -188,6 +200,14 @@ Lebih dari satu role: `role:admin,staff`.
     <button>Keluar</button>
 </form>
 ```
+
+<Explain title="Kenapa keluar memakai form?">
+
+Logout mengubah sesuatu, jadi memakai POST dan `@csrf`. Kalau berupa tautan biasa, website lain bisa membuat pengguna keluar tanpa sengaja.
+
+`auth()->user()` adalah pengguna yang sedang login. Nilainya `null` kalau belum login, jadi dibungkus `@auth`.
+
+</Explain>
 
 ## Ingat
 

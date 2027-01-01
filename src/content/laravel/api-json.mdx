@@ -111,6 +111,17 @@ public function destroy(Product $product)
 }
 ```
 
+<Explain title="Apa bedanya dengan controller biasa?">
+
+- Tidak ada `create()` dan `edit()`, karena API tidak menampilkan form.
+- Yang dikembalikan data, bukan `view()` atau `redirect()`.
+- `collection($products)` untuk banyak data, `new ProductResource($product)` untuk satu data.
+- `latest('id')`: yang terbaru di atas.
+
+Hasil `paginate` ikut membawa `links` dan `meta`, isinya nomor halaman dan jumlah semua data.
+
+</Explain>
+
 `ProductRequest` ada di kartu [Validasi](/laravel/validation), `filter()` di kartu [Pencarian dan pagination](/laravel/list-query).
 
 ## Error selalu JSON

@@ -1,0 +1,265 @@
+export const card = {
+	title: "Bootstrap dan CRUD di modal",
+	summary: "Tampilan rapi tanpa menulis CSS, dengan tambah dan ubah di jendela kecil.",
+	group: "Tampilan",
+	keywords: ["bootstrap", "modal", "popup", "layout", "navbar", "tampilan", "css", "admin", "tabel", "alert", "crud modal", "cdn"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://getbootstrap.com/docs/5.3/components/modal/",
+};
+
+## Layout
+
+```blade title="resources/views/components/admin-layout.blade.php"
+@props(['title'])
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ $title }}</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+    @stack('styles')
+</head>
+<body class="bg-body-tertiary">
+    <nav class="navbar navbar-expand-md bg-body border-bottom">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url('/') }}">{{ config('app.name') }}</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-label="Menu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="menu">
+                <div class="navbar-nav me-auto">
+                    <a @class(['nav-link', 'active' => request()->routeIs('categories.*')]) href="{{ route('categories.index') }}">Kategori</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4">
+        <h1 class="h3 mb-4">{{ $title }}</h1>
+
+        @if (session('success'))
+            <div class="alert alert-success" role="status">{{ session('success') }}</div>
+        @endif
+        @if (session('error'))
+            <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+        @endif
+
+        {{ $slot }}
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    @stack('scripts')
+</body>
+</html>
+```
+
+<Explain title="Kenapa tidak perlu npm?">
+
+Bootstrap diambil dari CDN: satu baris `<link>` untuk tampilan, satu baris `<script>` untuk modal dan menu. Butuh internet saat dibuka.
+
+Dipakai dengan `<x-admin-layout title="Kategori"> ... </x-admin-layout>`.
+
+`request()->routeIs('categories.*')` menandai menu yang sedang dibuka.
+
+</Explain>
+
+```php title="app/Providers/AppServiceProvider.php"
+use Illuminate\Pagination\Paginator;
+
+public function boot(): void
+{
+    Paginator::useBootstrapFive(); // tombol halaman ikut gaya Bootstrap
+}
+```
+
+## Controller
+
+```bash
+php artisan make:controller CategoryController
+```
+
+```php title="app/Http/Controllers/CategoryController.php"
+use App\Models\Category;
+use Illuminate\Validation\Rule;
+
+public function index()
+{
+    return view('categories.index', [
+        'categories' => Category::withCount('products')->orderBy('name')->paginate(10),
+    ]);
+}
+
+public function store(Request $request)
+{
+    $data = $request->validate([
+        'name' => ['required', 'string', 'max:100', 'unique:categories'],
+    ], $this->messages());
+    Category::create($data);
+
+    return back()->with('success', 'Kategori ditambahkan.');
+}
+
+public function update(Request $request, Category $category)
+{
+    $data = $request->validate([
+        'name' => ['required', 'string', 'max:100', Rule::unique('categories')->ignore($category)],
+    ], $this->messages());
+    $category->update($data);
+
+    return back()->with('success', 'Kategori diubah.');
+}
+
+public function destroy(Category $category)
+{
+    if ($category->products()->exists()) {
+        return back()->with('error', 'Kategori ini masih punya produk.');
+    }
+    $category->delete();
+
+    return back()->with('success', 'Kategori dihapus.');
+}
+
+private function messages(): array
+{
+    return ['name.required' => 'Nama wajib diisi.', 'name.unique' => 'Nama ini sudah ada.'];
+}
+```
+
+<Explain title="Kenapa tidak ada create() dan edit()?">
+
+Keduanya menampilkan halaman form. Di sini form-nya sudah ada di modal halaman daftar.
+
+- `back()`: kembali ke daftar, termasuk ke halaman yang sedang dibuka.
+- Isian kedua `validate()` adalah pesan error sendiri.
+- `products()->exists()`: kategori yang masih dipakai tidak boleh dihapus.
+
+</Explain>
+
+```php title="routes/web.php"
+use App\Http\Controllers\CategoryController;
+
+Route::get('/products/picker', fn () => view('products.picker', ['categories' => Category::orderBy('name')->get()]))->name('products.picker');
+Route::resource('categories', CategoryController::class)->except(['create', 'show', 'edit']);
+```
+
+## Halaman
+
+```blade title="resources/views/categories/index.blade.php"
+<x-admin-layout title="Kategori">
+    <button type="button" class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#category-modal">Tambah kategori</button>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr><th>Nama</th><th>Produk</th><th class="text-end">Aksi</th></tr>
+                </thead>
+                <tbody>
+                    @forelse ($categories as $category)
+                        <tr>
+                            <td>{{ $category->name }}</td>
+                            <td>{{ $category->products_count }}</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#category-modal" data-id="{{ $category->id }}" data-name="{{ $category->name }}">Ubah</button>
+                                <form class="d-inline" method="POST" action="{{ route('categories.destroy', $category) }}" onsubmit="return confirm('Hapus kategori ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="btn btn-sm btn-outline-danger">Hapus</button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="3" class="text-center text-secondary py-4">Belum ada kategori.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="mt-3">{{ $categories->links() }}</div>
+
+    <div class="modal fade" id="category-modal" tabindex="-1" aria-labelledby="category-modal-title" aria-hidden="true">
+        <div class="modal-dialog">
+            <form class="modal-content" id="category-form" method="POST">
+                @csrf
+                <input type="hidden" name="_method" value="POST">
+                <input type="hidden" name="category_id">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="category-modal-title">Kategori</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="name">Nama</label>
+                    <input id="name" name="name" @class(['form-control', 'is-invalid' => $errors->has('name')])>
+                    <div class="invalid-feedback">{{ $errors->first('name') }}</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @push('scripts')
+        <script>
+            const modal = document.querySelector('#category-modal');
+            const form = document.querySelector('#category-form');
+
+            function fillForm(id, name) {
+                form.action = id ? `{{ route('categories.index') }}/${id}` : '{{ route('categories.store') }}';
+                form.elements._method.value = id ? 'PUT' : 'POST';
+                form.elements.category_id.value = id ?? '';
+                form.elements.name.value = name ?? '';
+                modal.querySelector('.modal-title').textContent = id ? 'Ubah kategori' : 'Tambah kategori';
+            }
+
+            modal.addEventListener('show.bs.modal', (event) => {
+                if (!event.relatedTarget) return; // dibuka lewat kode, bukan tombol
+                form.elements.name.classList.remove('is-invalid');
+                fillForm(event.relatedTarget.dataset.id, event.relatedTarget.dataset.name);
+            });
+
+            @if ($errors->any())
+                fillForm(@js(old('category_id')), @js(old('name')));
+                new bootstrap.Modal(modal).show(); // validasi gagal: buka lagi
+            @endif
+        </script>
+    @endpush
+</x-admin-layout>
+```
+
+<Explain title="Satu modal untuk tambah dan ubah">
+
+1. Tombol Ubah membawa `data-id` dan `data-name`. Tombol Tambah tidak membawa apa-apa.
+2. Saat modal dibuka, `event.relatedTarget` adalah tombol yang diklik.
+3. `fillForm` mengisi form dan menentukan tujuannya: `/categories/5` dengan PUT, atau `/categories` dengan POST.
+
+</Explain>
+
+<Explain title="Validasi gagal, kenapa modalnya terbuka lagi?">
+
+Halaman dimuat ulang, jadi modalnya tertutup dan pengguna tidak melihat pesannya. Bagian `@if ($errors->any())` mengisi form dengan `old(...)` lalu membuka modal lagi.
+
+`category_id` dititipkan di input tersembunyi supaya tahu tadi sedang menambah atau mengubah.
+
+</Explain>
+
+## Class Bootstrap yang sering dipakai
+
+| Kebutuhan | Class |
+| --- | --- |
+| Tombol | `btn btn-primary`, `btn btn-sm btn-outline-danger` |
+| Input dan pilihan | `form-control`, `form-select` |
+| Kartu | `card`, lalu `card-body` di dalamnya |
+| Label status | `badge text-bg-success` |
+| Dua kolom di layar lebar | `row`, lalu `col-md-6` di dalamnya |
+| Jarak | `mb-3` bawah, `mt-3` atas, `p-3` dalam, `gap-2` antar isi |
+| Sejajar kiri dan kanan | `d-flex justify-content-between` |
+
+## Ingat
+
+- Modal tidak terbuka? `bootstrap.bundle.min.js` belum dimuat, atau `data-bs-target` tidak sama dengan `id`.
+- Atribut versi 5 diawali `data-bs-`. Contoh lama dengan `data-toggle` adalah versi 4.

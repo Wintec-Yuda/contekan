@@ -18,6 +18,12 @@ public function create()
 }
 ```
 
+<Explain title="Kenapa harus mengirim $products?">
+
+View tidak bisa mengambil data sendiri. Daftar produk dikirim dari sini supaya bisa dipakai di pilihan setiap baris. Kunci `products` di array menjadi variabel `$products` di view.
+
+</Explain>
+
 Isi `store()` dan route-nya ada di kartu [Transaksi dan kunci stok](/laravel/transaction).
 
 ## Tampilan

@@ -41,6 +41,15 @@ public function handle(): void
 }
 ```
 
+<Explain title="Apa kerja __construct dan handle?">
+
+- `__construct(public Order $order)`: menerima pesanan yang dikirim lewat `dispatch($order)`, lalu menyimpannya di `$this->order`.
+- `handle()`: pekerjaannya, dijalankan nanti oleh `queue:work`.
+
+Yang disimpan di antrean hanya id pesanannya. Datanya dibaca ulang saat dijalankan.
+
+</Explain>
+
 Baris `use Queueable` bawaan `make:job` dibiarkan, karena isinya beda di setiap versi Laravel.
 
 ```php title="app/Http/Controllers/OrderController.php"
@@ -102,6 +111,20 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('orders:cancel-old --days=3')->dailyAt('01:00');
 ```
+
+<Explain title="Jadwal lain">
+
+| Tulis | Kapan |
+| --- | --- |
+| `->everyMinute()` | Setiap menit |
+| `->hourly()` | Setiap jam |
+| `->dailyAt('01:00')` | Setiap hari jam 01.00 |
+| `->weeklyOn(1, '08:00')` | Setiap Senin jam 08.00 |
+| `->monthlyOn(1, '08:00')` | Tanggal 1 setiap bulan |
+
+`schedule:run` dijalankan setiap menit oleh server. Laravel yang memeriksa jadwal mana yang sudah waktunya.
+
+</Explain>
 
 ```php title="app/Console/Kernel.php, untuk Laravel 9 dan 10" version="9"
 protected function schedule(Schedule $schedule)

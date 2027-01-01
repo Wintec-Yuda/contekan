@@ -75,6 +75,17 @@ Schema::table('users', function (Blueprint $table) {
 });
 ```
 
+<Explain title="Apa itu up() dan down()?">
+
+Setiap file migration punya dua method:
+
+- `up()`: dijalankan oleh `php artisan migrate`. Isinya menambah kolom.
+- `down()`: dijalankan oleh `php artisan migrate:rollback`. Isinya kebalikannya, yaitu menghapus kolom itu.
+
+Blok pertama ditaruh di `up()`, blok kedua di `down()`. `after('email')` hanya mengatur letak kolomnya.
+
+</Explain>
+
 ```php title="Ubah tipe, ganti nama, hapus" from="database/migrations/2027_01_01_072617_change_columns_in_orders_table.php"
 Schema::table('orders', function (Blueprint $table) {
     $table->string('status', 30)->default('draft')->change();
@@ -131,6 +142,14 @@ public function run(): void
 }
 ```
 
+<Explain title="Kenapa urutannya penting?">
+
+`php artisan db:seed` hanya menjalankan file ini, lalu file ini memanggil yang lain dari atas ke bawah.
+
+Produk butuh `category_id`, jadi `CategorySeeder` harus lebih dulu. Kalau terbalik, muncul error "Cannot add or update a child row".
+
+</Explain>
+
 ## Data contoh: factory
 
 ```bash
@@ -152,6 +171,16 @@ public function definition(): array
     ];
 }
 ```
+
+<Explain title="Arti fake() dan Category::factory()">
+
+- `fake()->words(2, true)`: dua kata acak jadi satu teks.
+- `fake()->numberBetween(5, 500) * 1000`: harga acak dari 5.000 sampai 500.000.
+- `Category::factory()`: kategorinya dibuat sekalian, lalu id-nya dipakai. Untuk memakai kategori yang sudah ada: `Category::inRandomOrder()->value('id')`.
+
+Yang lain: `fake()->name()`, `fake()->unique()->safeEmail()`, `fake()->sentence()`, `fake()->date()`.
+
+</Explain>
 
 ```php title="Pakai di seeder atau tes" from="tests/Feature/MigrationSeederTest.php"
 Product::factory()->create();

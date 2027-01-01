@@ -1,0 +1,110 @@
+export const card = {
+	title: "Route dan request",
+	summary: "Parameter di alamat, grup, nama route, membaca input, dan semua bentuk jawaban controller.",
+	group: "Dasar",
+	keywords: ["route", "routing", "request", "input", "parameter", "prefix", "group", "name", "redirect", "query string", "controller", "response", "web.php", "boolean", "filled"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/routing",
+};
+
+## Parameter di alamat
+
+```php title="Contoh parameter" from="tests/Feature/RequestTest.php"
+Route::get('/greet/{name}', fn (string $name) => "Halo {$name}");
+Route::get('/archive/{year?}', fn (int $year = 2027) => $year); // tanda ? berarti boleh tidak ditulis
+Route::get('/invoices/{id}', fn (int $id) => $id)->whereNumber('id'); // selain angka: 404
+```
+
+<Explain title="Alamat ini menghasilkan apa?">
+
+| Dibuka | Hasil |
+| --- | --- |
+| `/greet/Budi` | Halo Budi |
+| `/archive` | 2027, nilai bawaannya |
+| `/archive/2025` | 2025 |
+| `/invoices/7` | 7 |
+| `/invoices/abc` | 404, karena harus angka |
+
+Nama di `{name}` masuk ke parameter fungsi. Kalau tipenya model, misalnya `{product}` dan `Product $product`, datanya langsung dicari di database.
+
+</Explain>
+
+## Grup
+
+```php title="Awalan alamat dan nama yang sama" from="tests/Feature/RequestTest.php"
+Route::prefix('admin')->name('admin.')->group(function () {
+    Route::get('/stats', fn () => 'Statistik')->name('stats'); // alamat /admin/stats, nama admin.stats
+});
+```
+
+<Explain title="Gabung dengan login dan role">
+
+`Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () { ... });`
+
+- `middleware`: penjaga untuk semua route di dalamnya, lihat [Login dan role](/laravel/auth-roles).
+- `prefix('admin')`: semua alamat diawali `/admin`.
+- `name('admin.')`: semua nama diawali `admin.`, jadi dipanggil `route('admin.stats')`.
+
+</Explain>
+
+## Menunjuk ke controller
+
+```php title="routes/web.php"
+use App\Http\Controllers\OrderController;
+
+Route::get('/orders/create', [OrderController::class, 'create'])->name('orders.create');
+Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
+```
+
+<Explain title="Kenapa route diberi nama?">
+
+Di Blade dan controller, tulis `route('orders.create')`, bukan `/orders/create`. Kalau alamatnya berubah, cukup ganti di satu tempat.
+
+Dengan parameter: `route('products.edit', $product)`. Dengan tambahan di belakang: `route('products.index', ['search' => 'kopi'])` menjadi `/products?search=kopi`.
+
+Tujuh route CRUD sekaligus: `Route::resource(...)`, lihat kartu [CRUD](/laravel/crud).
+
+</Explain>
+
+## Membaca input
+
+```php title="Berbagai cara membaca" from="tests/Feature/RequestTest.php"
+'name' => $request->input('name'),
+'page' => $request->input('page', 1), // 1 kalau tidak dikirim
+'sort' => $request->query('sort'), // hanya dari alamat
+'only' => $request->only(['name', 'stock']),
+'filled' => $request->filled('note'),
+'active' => $request->boolean('active'), // on, 1, dan true jadi true
+'stock' => $request->integer('stock'),
+```
+
+<Explain title="Kapan pakai yang mana?">
+
+- `input()`: dari form, JSON, atau alamat.
+- `query()`: hanya yang setelah tanda tanya di alamat.
+- `filled('note')`: dikirim **dan** tidak kosong. `has('note')`: cukup dikirim.
+- `boolean('active')`: untuk centang. Yang tidak dicentang tidak dikirim sama sekali, jadi hasilnya `false`.
+- `all()`: semuanya. Untuk menyimpan, pakai hasil [validasi](/laravel/validation), bukan ini.
+
+File diambil dengan `$request->file('image')`.
+
+</Explain>
+
+## Bentuk jawaban controller
+
+| Kebutuhan | Tulis |
+| --- | --- |
+| Tampilkan halaman | `return view('products.index', ['products' => $products]);` |
+| Pindah halaman | `return redirect()->route('products.index');` |
+| Kembali ke halaman tadi | `return back();` |
+| Dengan pesan | `->with('success', 'Tersimpan.')` |
+| Dengan error di form | `return back()->withErrors(['stock' => 'Stok kurang.'])->withInput();` |
+| JSON | `return response()->json(['message' => 'Tersimpan.'], 201);` |
+| Hentikan | `abort(404);` atau `abort_if($kondisi, 403);` |
+| Unduh file | `return response()->download($path, 'laporan.pdf');` |
+
+## Ingat
+
+- Route dibaca dari atas. `/products/table` harus di atas `/products/{product}`, kalau tidak `table` dianggap id.
+- Lihat semua route: `php artisan route:list`.
+- Setelah menyimpan, selalu `redirect`, jangan langsung `view`. Kalau tidak, memuat ulang halaman mengirim form sekali lagi.

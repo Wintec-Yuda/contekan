@@ -102,6 +102,14 @@ public function excel(Request $request)
 }
 ```
 
+<Explain title="Dari mana filternya?">
+
+Dari alamat. `/reports/products/excel?search=kopi` membuat `$filters` berisi `['search' => 'kopi']`, lalu masuk ke `__construct` milik `ProductsExport`.
+
+`Excel::download(isi, nama)`: browser langsung mengunduh. Untuk menyimpan di server: `Excel::store(isi, 'laporan/produk.xlsx')`.
+
+</Explain>
+
 ```php title="routes/web.php"
 use App\Http\Controllers\ProductReportController;
 

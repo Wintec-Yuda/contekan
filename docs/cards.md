@@ -36,6 +36,19 @@ Tahap 1 dikerjakan dulu, tahap 2 setelah tahap 1 terasa enak dipakai. Tanda - be
 | dynamic-rows     | Form dengan baris barang yang bisa ditambah                  | selesai | -      | -  |
 | fetch-ajax       | Dropdown bertingkat, kirim JSON dari JavaScript              | selesai | -      | -  |
 | laravel-versions | Beda Laravel 9 dan yang baru                                 | selesai | -      | -  |
+| start-test       | Dari soal jadi tabel, urutan kerja, Git, sebelum dikirim     | selesai | -      | -  |
+| php-basics       | Array, tanda, fungsi, class                                  | selesai | -      | -  |
+| logic            | FizzBuzz, prima, palindrom, urutkan, terbilang               | selesai | -      | -  |
+| sql              | Join, group by, subquery, peringkat                          | selesai | -      | -  |
+| routes-request   | Parameter, grup, membaca input, bentuk jawaban               | selesai | 2      | 2  |
+| other-relations  | One to One, bertingkat, lewat tabel lain, polymorphic        | selesai | 2      | 2  |
+| model-features   | Accessor, mutator, scope, event                              | selesai | -      | -  |
+| register-password | Daftar akun, ganti password                                 | selesai | 2      | 2  |
+| policy           | Hanya pemilik yang boleh                                     | selesai | 2      | 2  |
+| approval         | Pengajuan: menunggu, disetujui, ditolak                      | selesai | 2      | 2  |
+| dashboard-chart  | Filter tanggal, angka ringkasan, grafik                      | selesai | -      | -  |
+| bootstrap-modal  | Layout Bootstrap, tambah dan ubah di modal                   | selesai | -      | -  |
+| datatables       | Tabel dengan data dari server                                | selesai | -      | -  |
 | deploy           | Perintah saat rilis, cache, izin folder                      | 2       | 2      | 2  |
 
 ## Frontend

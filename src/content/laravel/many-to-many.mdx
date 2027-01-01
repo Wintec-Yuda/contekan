@@ -62,6 +62,16 @@ public function products(): BelongsToMany
 }
 ```
 
+<Explain title="Arti belongsToMany, withPivot, dan withTimestamps">
+
+- `belongsToMany(Tag::class)`: produk punya banyak tag, dan sebaliknya. Ditulis di **kedua** model.
+- `withPivot('is_primary')`: tanpa ini, `$tag->pivot->is_primary` selalu `null`.
+- `withTimestamps()`: mengisi `created_at` dan `updated_at` di tabel pivot. Hapus kalau tabelnya tidak punya dua kolom itu.
+
+Nama tabelnya bukan `product_tag`? Tulis di isian kedua: `belongsToMany(Tag::class, 'nama_tabel')`.
+
+</Explain>
+
 ## Simpan
 
 ```php title="Tambah, lepas, ganti" from="tests/Feature/ManyToManyTest.php"
@@ -151,6 +161,15 @@ php artisan make:controller ProductTagController
     </form>
 </x-layout>
 ```
+
+<Explain title="Arti tags[] dan @checked">
+
+- `name="tags[]"`: tanda `[]` membuat semua centang terkirim sebagai daftar. Tanpa itu, hanya centang terakhir yang sampai.
+- `@checked(...)`: tercentang kalau isinya benar.
+- `$product->tags->contains($tag)`: apakah produk ini sudah punya tag itu?
+- `<label>` membungkus `<input>` supaya tulisannya juga bisa diklik.
+
+</Explain>
 
 `<x-layout>` ada di kartu [Blade](/laravel/blade).
 

@@ -42,6 +42,14 @@ $table->string('image')->nullable();
 </x-layout>
 ```
 
+<Explain title="Arti enctype dan accept">
+
+- `enctype="multipart/form-data"`: wajib untuk mengirim file.
+- `accept="..."`: membatasi pilihan di jendela pilih file. Ini hanya membantu pengguna, pengecekan sebenarnya ada di controller.
+- `asset('storage/...')`: membuat alamat lengkap, misalnya `http://localhost:8000/storage/products/aB3x.jpg`.
+
+</Explain>
+
 `<x-layout>` ada di kartu [Blade](/laravel/blade).
 
 ## Simpan, ganti, hapus

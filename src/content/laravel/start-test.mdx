@@ -1,0 +1,113 @@
+export const card = {
+	title: "Mulai dari mana saat tes",
+	summary: "Urutan mengerjakan soal tes, dari membaca soal sampai mengirim hasilnya.",
+	group: "Tes coding",
+	keywords: ["mulai", "langkah", "urutan", "tes", "soal", "erd", "rancang tabel", "checklist", "git", "commit", "readme", "waktu", "strategi"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://laravel.com/docs/13.x/installation",
+};
+
+## 1. Ubah soal jadi tabel
+
+Contoh soal: "Buat aplikasi peminjaman buku. Anggota bisa meminjam **beberapa buku** sekaligus. Setiap buku punya **kategori**."
+
+| Di soal | Jadi apa |
+| --- | --- |
+| Kata benda: buku, anggota, kategori | Tabel |
+| Keterangannya: judul, stok, tanggal pinjam | Kolom |
+| "Setiap buku punya satu kategori" | [One to Many](/laravel/one-to-many), `category_id` di tabel buku |
+| "Satu pinjaman berisi beberapa buku" | Tabel isi sendiri, seperti `order_items` di kartu [Transaksi](/laravel/transaction) |
+| "Buku bisa punya banyak label" | [Many to Many](/laravel/many-to-many) |
+| Kata kerja: meminjam, menyetujui | Tombol dan method di controller |
+
+<Explain title="Bingung relasinya yang mana?">
+
+Tanyakan dua arah, misalnya untuk buku dan kategori:
+
+1. Satu kategori bisa punya banyak buku? Ya.
+2. Satu buku bisa punya banyak kategori? Tidak.
+
+| Jawaban | Relasi |
+| --- | --- |
+| Ya dan tidak | One to Many |
+| Ya dan ya | Many to Many |
+| Tidak dan tidak | One to One |
+
+Kalau sambungannya butuh data sendiri, misalnya jumlah atau tanggal kembali, buat tabel dengan model sendiri.
+
+</Explain>
+
+## 2. Kerjakan berurutan
+
+1. Buat project dan hubungkan ke database: [Perintah artisan](/laravel/cli).
+2. Buat semua migration dan seeder: [Migration dan seeder](/laravel/migration-seeder).
+3. Isi model: `$fillable` dan relasinya.
+4. Buat satu CRUD sampai selesai: [CRUD](/laravel/crud), [Blade](/laravel/blade), [Validasi](/laravel/validation).
+5. Salin polanya untuk tabel lain.
+6. Login dan hak akses: [Login dan role](/laravel/auth-roles).
+7. Fitur inti soal, misalnya transaksi atau persetujuan.
+8. Laporan, PDF, atau Excel.
+9. Rapikan tampilan paling akhir: [Bootstrap dan modal](/laravel/bootstrap-modal).
+
+<Explain title="Kenapa fitur inti tidak dikerjakan pertama?">
+
+Fitur inti butuh data dan form yang sudah jalan. Tapi jangan juga ditunda sampai akhir: sisakan minimal sepertiga waktu untuk bagian itu, karena biasanya itu yang dinilai.
+
+Kalau waktunya mepet, lebih baik fitur inti selesai dengan tampilan polos daripada tampilan bagus tapi fiturnya kosong.
+
+</Explain>
+
+## 3. Menempel kode dari kartu
+
+<Explain title="Kode ini ditempel di mana?">
+
+Nama file ada di atas setiap kotak kode. Isinya potongan, bukan file lengkap:
+
+- Baris `use App\...;` ditaruh di **atas**, setelah `namespace`.
+- `public function ...` ditaruh **di dalam** kurung kurawal class.
+- `protected $fillable = ...` juga di dalam class, di bagian atasnya.
+- Isi migration ditaruh di dalam `up()`.
+
+Lalu ganti namanya: `Product` jadi modelmu, `products` jadi tabelmu, `$product` jadi variabelmu. Pakai cari dan ganti di editor, dengan huruf besar dan kecil dibedakan.
+
+</Explain>
+
+## 4. Simpan dengan Git
+
+```bash
+git init
+git add .
+git commit -m "Project awal"
+
+# setiap satu fitur selesai
+git add .
+git commit -m "Tambah CRUD produk"
+
+# kirim ke GitHub, alamatnya dari halaman repository
+git branch -M main
+git remote add origin https://github.com/nama/project.git
+git push -u origin main
+```
+
+<Explain title="Baru rusak setelah diubah?">
+
+- `git diff`: lihat apa yang berubah sejak commit terakhir.
+- `git restore app/Models/Product.php`: kembalikan **satu file** ke commit terakhir. Perubahan di file itu hilang.
+- `git log --oneline`: daftar commit.
+
+</Explain>
+
+## 5. Sebelum dikirim
+
+- `php artisan migrate:fresh --seed` jalan tanpa error, lalu semua menu dicoba lagi. Perintah ini menghapus semua data lokal.
+- Form dikosongkan: muncul pesan, bukan halaman error.
+- Halaman admin dibuka tanpa login: ditolak.
+- Datanya kosong: halaman tetap tampil.
+- `.env` tidak ikut di Git, tapi `.env.example` ada.
+- README berisi cara menjalankan, serta email dan password akun contoh.
+
+## Ingat
+
+- Baca soal sampai habis sebelum membuat tabel. Kolom yang tertinggal lebih lama memperbaikinya nanti.
+- Mentok lebih dari 15 menit? Lewati, catat, lalu kerjakan bagian lain. Cari pesannya di kartu [Pesan error](/laravel/common-errors).
+- Pastikan aturan tesnya membolehkan membuka catatan.

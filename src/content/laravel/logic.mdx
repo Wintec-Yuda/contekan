@@ -1,0 +1,297 @@
+export const card = {
+	title: "Soal logika",
+	summary: "FizzBuzz, palindrom, bilangan prima, urutkan tanpa sort(), terbilang, dan soal lain yang sering keluar.",
+	group: "Tes coding",
+	keywords: ["logika", "algoritma", "algorithm", "fizzbuzz", "palindrom", "prima", "fibonacci", "faktorial", "bubble sort", "anagram", "segitiga", "bintang", "terbilang", "two sum", "balik kata", "huruf"],
+	tested: "PHP 8.5 dan 8.3",
+	docs: "https://www.php.net/manual/en/language.control-structures.php",
+};
+
+Tulis di satu file, misalnya `logic.php`, lalu jalankan dengan `php logic.php`. Baris pertamanya `<?php`, dan hasilnya ditampilkan dengan `echo` atau `print_r` untuk array.
+
+## FizzBuzz
+
+```php title="Kelipatan 3: Fizz, kelipatan 5: Buzz, keduanya: FizzBuzz" from="tests/Support/logic.php"
+function fizzBuzz(int $max): array
+{
+    $result = [];
+    for ($i = 1; $i <= $max; $i++) {
+        $result[] = match (true) {
+            $i % 15 === 0 => 'FizzBuzz',
+            $i % 3 === 0 => 'Fizz',
+            $i % 5 === 0 => 'Buzz',
+            default => $i,
+        };
+    }
+
+    return $result;
+}
+```
+
+<Explain title="Kenapa 15 dicek paling dulu?">
+
+`%` adalah sisa bagi. `$i % 3 === 0` berarti habis dibagi 3.
+
+15 habis dibagi 3 dan 5. Kalau 3 dicek lebih dulu, angka 15 sudah jadi "Fizz" dan tidak sampai ke "FizzBuzz".
+
+`match (true)` menjalankan baris pertama yang benar. Sama dengan `if`, `elseif`, `else`.
+
+</Explain>
+
+## Teks
+
+```php title="Palindrom: sama dibaca dari depan dan belakang" from="tests/Support/logic.php"
+function isPalindrome(string $text): bool
+{
+    $clean = preg_replace('/[^a-z0-9]/', '', strtolower($text));
+
+    return $clean === strrev($clean);
+}
+```
+
+```php title="Balik teks tanpa strrev()" from="tests/Support/logic.php"
+function reverseText(string $text): string
+{
+    $result = '';
+    for ($i = strlen($text) - 1; $i >= 0; $i--) {
+        $result .= $text[$i];
+    }
+
+    return $result;
+}
+```
+
+```php title="Hitung setiap huruf" from="tests/Support/logic.php"
+function countLetters(string $text): array
+{
+    $counts = [];
+    foreach (str_split(strtolower($text)) as $letter) {
+        if ($letter === ' ') {
+            continue;
+        }
+        $counts[$letter] = ($counts[$letter] ?? 0) + 1;
+    }
+
+    return $counts;
+}
+```
+
+```php title="Anagram: hurufnya sama, urutannya beda" from="tests/Support/logic.php"
+function isAnagram(string $first, string $second): bool
+{
+    $first = str_split(strtolower($first));
+    $second = str_split(strtolower($second));
+    sort($first);
+    sort($second);
+
+    return $first === $second;
+}
+```
+
+<Explain title="Contoh hasilnya">
+
+| Panggil | Hasil |
+| --- | --- |
+| `isPalindrome('Kasur ini rusak')` | `true` |
+| `reverseText('kopi')` | `ipok` |
+| `countLetters('Buku')` | `['b' => 1, 'u' => 2, 'k' => 1]` |
+| `isAnagram('Kasur', 'rusak')` | `true` |
+
+- `preg_replace('/[^a-z0-9]/', '', ...)`: buang semua selain huruf dan angka, termasuk spasi.
+- `$text[$i]`: satu huruf di urutan ke-`$i`, mulai dari 0. Huruf terakhir di `strlen($text) - 1`.
+- `($counts[$letter] ?? 0) + 1`: kalau huruf itu belum pernah dihitung, mulai dari 0.
+
+</Explain>
+
+## Angka
+
+```php title="Bilangan prima" from="tests/Support/logic.php"
+function isPrime(int $number): bool
+{
+    if ($number < 2) {
+        return false;
+    }
+    for ($i = 2; $i * $i <= $number; $i++) {
+        if ($number % $i === 0) {
+            return false;
+        }
+    }
+
+    return true;
+}
+```
+
+<Explain title="Kenapa berhenti di $i * $i?">
+
+Kalau 36 punya pembagi besar, misalnya 9, pasangannya pasti kecil, yaitu 4. Jadi cukup dicek sampai akarnya: untuk 97 cukup sampai 9, tidak perlu sampai 96.
+
+Angka 0 dan 1 bukan bilangan prima.
+
+</Explain>
+
+```php title="Fibonacci: setiap angka adalah jumlah dua angka sebelumnya" from="tests/Support/logic.php"
+function fibonacci(int $count): array
+{
+    $numbers = [0, 1];
+    for ($i = 2; $i < $count; $i++) {
+        $numbers[] = $numbers[$i - 1] + $numbers[$i - 2];
+    }
+
+    return array_slice($numbers, 0, $count);
+}
+```
+
+```php title="Faktorial: 5 × 4 × 3 × 2 × 1" from="tests/Support/logic.php"
+function factorial(int $number): int
+{
+    return $number <= 1 ? 1 : $number * factorial($number - 1);
+}
+```
+
+<Explain title="Fungsi yang memanggil dirinya sendiri">
+
+Namanya rekursi. Untuk `factorial(3)`:
+
+1. `3 * factorial(2)`
+2. `3 * 2 * factorial(1)`
+3. `3 * 2 * 1`, hasilnya 6.
+
+Harus ada titik berhenti, di sini `$number <= 1`. Tanpa itu, tidak pernah selesai.
+
+</Explain>
+
+## Array
+
+```php title="Urutkan tanpa sort()" from="tests/Support/logic.php"
+function bubbleSort(array $numbers): array
+{
+    $count = count($numbers);
+    for ($i = 0; $i < $count - 1; $i++) {
+        for ($j = 0; $j < $count - 1 - $i; $j++) {
+            if ($numbers[$j] > $numbers[$j + 1]) {
+                [$numbers[$j], $numbers[$j + 1]] = [$numbers[$j + 1], $numbers[$j]]; // tukar
+            }
+        }
+    }
+
+    return $numbers;
+}
+```
+
+<Explain title="Cara kerja bubble sort">
+
+Bandingkan dua angka bersebelahan, tukar kalau yang kiri lebih besar. Untuk `[5, 1, 9, 2]`:
+
+| Putaran | Hasil |
+| --- | --- |
+| 1 | `1, 5, 2, 9`: angka terbesar sudah di ujung |
+| 2 | `1, 2, 5, 9` |
+| 3 | tidak ada yang ditukar |
+
+Untuk terbesar dulu, ganti `>` jadi `<`.
+
+</Explain>
+
+```php title="Terbesar kedua" from="tests/Support/logic.php"
+function secondLargest(array $numbers): ?int
+{
+    $unique = array_unique($numbers);
+    rsort($unique);
+
+    return $unique[1] ?? null;
+}
+```
+
+```php title="Dua angka yang jumlahnya sama dengan target" from="tests/Support/logic.php"
+function findPair(array $numbers, int $target): ?array
+{
+    $seen = [];
+    foreach ($numbers as $index => $number) {
+        if (isset($seen[$target - $number])) {
+            return [$seen[$target - $number], $index];
+        }
+        $seen[$number] = $index;
+    }
+
+    return null;
+}
+```
+
+<Explain title="Kerja findPair">
+
+Untuk `[2, 11, 7, 15]` dengan target 9:
+
+1. Angka 2: butuh 7. Belum pernah lihat, jadi catat 2 ada di posisi 0.
+2. Angka 11: butuh -2. Belum ada, catat.
+3. Angka 7: butuh 2. Sudah ada di posisi 0. Jawabannya `[0, 2]`.
+
+Cukup satu kali jalan, tidak perlu dua perulangan bertumpuk.
+
+</Explain>
+
+## Pola bintang
+
+```php title="Segitiga" from="tests/Support/logic.php"
+function triangle(int $height): string
+{
+    $rows = [];
+    for ($i = 1; $i <= $height; $i++) {
+        $rows[] = str_repeat(' ', $height - $i).str_repeat('*', 2 * $i - 1);
+    }
+
+    return implode("\n", $rows);
+}
+```
+
+<Explain title="Hasil dan rumusnya">
+
+`echo triangle(3);` menghasilkan:
+
+```text title="Hasil" version="contoh"
+  *
+ ***
+*****
+```
+
+Baris ke-`$i` berisi `tinggi - $i` spasi, lalu `2 * $i - 1` bintang. Untuk segitiga siku cukup `str_repeat('*', $i)`.
+
+</Explain>
+
+## Terbilang
+
+```php title="Angka jadi kata, seperti di kuitansi" from="tests/Support/logic.php"
+function spellNumber(int $number): string
+{
+    $words = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+
+    return trim(match (true) {
+        $number < 12 => $words[$number],
+        $number < 20 => spellNumber($number - 10).' belas',
+        $number < 100 => spellNumber(intdiv($number, 10)).' puluh '.spellNumber($number % 10),
+        $number < 200 => 'seratus '.spellNumber($number - 100),
+        $number < 1000 => spellNumber(intdiv($number, 100)).' ratus '.spellNumber($number % 100),
+        $number < 2000 => 'seribu '.spellNumber($number - 1000),
+        $number < 1_000_000 => spellNumber(intdiv($number, 1000)).' ribu '.spellNumber($number % 1000),
+        $number < 1_000_000_000 => spellNumber(intdiv($number, 1_000_000)).' juta '.spellNumber($number % 1_000_000),
+        default => spellNumber(intdiv($number, 1_000_000_000)).' miliar '.spellNumber($number % 1_000_000_000),
+    });
+}
+```
+
+<Explain title="Cara membacanya">
+
+Angka dipecah dari depan, lalu fungsinya memanggil dirinya untuk setiap pecahan. Untuk 1250:
+
+1. Di bawah 2000, jadi `seribu` lalu sisanya 250.
+2. 250: `intdiv(250, 100)` adalah 2, jadi `dua ratus`, sisanya 50.
+3. 50: `lima puluh`.
+
+`intdiv` adalah pembagian tanpa koma. Angka 0 menghasilkan teks kosong, jadi tangani sendiri kalau perlu.
+
+</Explain>
+
+## Ingat
+
+- Tulis contoh masukan dan hasil yang diharapkan dulu, baru kodenya.
+- Coba juga yang tidak biasa: array kosong, angka 0, angka negatif, huruf besar.
+- Soal yang melarang fungsi bawaan biasanya melarang `sort`, `strrev`, dan `array_reverse`. Baca syaratnya.

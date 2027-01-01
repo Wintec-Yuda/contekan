@@ -22,6 +22,15 @@ use Laravel\Sanctum\HasApiTokens;
 use HasApiTokens, HasFactory, Notifiable;
 ```
 
+<Explain title="Apa itu use di dalam class?">
+
+Dua `use` ini berbeda:
+
+- Di **atas** class: memberi tahu lokasi filenya.
+- Di **dalam** class: memasukkan kemampuan siap pakai, namanya trait. `HasApiTokens` menambah `createToken()` dan `tokens()` ke model User.
+
+</Explain>
+
 Baris pertama di atas class, baris kedua di dalam class.
 
 ## Login dan logout
@@ -78,6 +87,14 @@ Route::middleware('auth:sanctum')->name('api.')->group(function () {
     Route::apiResource('products', ProductController::class);
 });
 ```
+
+<Explain title="Apa kerja auth:sanctum?">
+
+Membaca header `Authorization: Bearer ...`, mencari token itu di database, lalu mengisi `$request->user()`. Token salah atau tidak ada berarti 401.
+
+`/login` ditaruh di luar grup, karena saat login tokennya memang belum ada.
+
+</Explain>
 
 ## Coba
 

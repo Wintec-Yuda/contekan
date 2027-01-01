@@ -1,0 +1,139 @@
+export const card = {
+	title: "Dashboard dan grafik",
+	summary: "Filter tanggal, angka ringkasan, grafik dengan Chart.js, dan produk terlaris.",
+	group: "Fitur",
+	keywords: ["dashboard", "grafik", "chart", "chart.js", "statistik", "filter tanggal", "ringkasan", "laporan", "penjualan", "terlaris", "periode"],
+	tested: "Laravel 13.50 dan 9.52",
+	docs: "https://www.chartjs.org/docs/latest/",
+};
+
+## Controller
+
+```bash
+php artisan make:controller SalesReportController
+```
+
+```php title="app/Http/Controllers/SalesReportController.php"
+use App\Models\Order;
+use App\Models\OrderItem;
+
+public function index(Request $request)
+{
+    $data = $request->validate([
+        'from' => ['nullable', 'date'],
+        'to' => ['nullable', 'date', 'after_or_equal:from'],
+    ]);
+    $from = $data['from'] ?? now()->startOfMonth()->toDateString();
+    $to = $data['to'] ?? now()->toDateString();
+
+    $orders = Order::where('status', 'paid')
+        ->whereDate('ordered_on', '>=', $from)
+        ->whereDate('ordered_on', '<=', $to);
+
+    $daily = (clone $orders)
+        ->selectRaw('ordered_on, SUM(total) AS income')
+        ->groupBy('ordered_on')
+        ->orderBy('ordered_on')
+        ->get();
+
+    $topProducts = OrderItem::query()
+        ->join('products', 'products.id', '=', 'order_items.product_id')
+        ->whereIn('order_id', (clone $orders)->select('id'))
+        ->groupBy('products.id', 'products.name')
+        ->select('products.name')
+        ->selectRaw('SUM(order_items.quantity) AS sold')
+        ->orderByDesc('sold')
+        ->limit(5)
+        ->get();
+
+    return view('reports.sales', [
+        'from' => $from,
+        'to' => $to,
+        'orderCount' => (clone $orders)->count(),
+        'income' => (clone $orders)->sum('total'),
+        'labels' => $daily->map(fn ($row) => $row->ordered_on->format('d-m')),
+        'values' => $daily->map(fn ($row) => (int) $row->income),
+        'topProducts' => $topProducts,
+    ]);
+}
+```
+
+<Explain title="Kenapa memakai clone?">
+
+`$orders` adalah query yang belum jalan. Menambahkan `groupBy` langsung ke sana akan ikut mengubah hitungan berikutnya. `(clone $orders)` membuat salinannya.
+
+- `$data['from'] ?? now()->startOfMonth()`: tanpa filter, pakai awal bulan ini.
+- `whereIn('order_id', ...)`: hanya barang dari pesanan di periode itu.
+- `labels` dan `values`: dua daftar dengan urutan yang sama, misalnya `['01-01', '31-01']` dan `[1000, 2500]`.
+
+</Explain>
+
+```php title="routes/web.php"
+use App\Http\Controllers\SalesReportController;
+
+Route::get('/reports/sales', [SalesReportController::class, 'index'])->name('reports.sales');
+```
+
+## Tampilan
+
+```blade title="resources/views/reports/sales.blade.php"
+<x-layout title="Laporan penjualan">
+    <form method="GET">
+        <input type="date" name="from" value="{{ $from }}" aria-label="Dari tanggal">
+        <input type="date" name="to" value="{{ $to }}" aria-label="Sampai tanggal">
+        <button>Tampilkan</button>
+    </form>
+
+    <p>Pesanan: <strong>{{ $orderCount }}</strong></p>
+    <p>Pendapatan: <strong>Rp {{ number_format($income, 0, ',', '.') }}</strong></p>
+
+    <div style="height: 300px">
+        <canvas id="sales-chart" role="img" aria-label="Grafik pendapatan per hari"></canvas>
+    </div>
+
+    <h2>Produk terlaris</h2>
+    <ol>
+        @forelse ($topProducts as $product)
+            <li>{{ $product->name }}: {{ $product->sold }} terjual</li>
+        @empty
+            <li>Belum ada penjualan.</li>
+        @endforelse
+    </ol>
+
+    @push('scripts')
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+        <script>
+            new Chart(document.querySelector('#sales-chart'), {
+                type: 'bar', // atau line, pie, doughnut
+                data: {
+                    labels: @js($labels),
+                    datasets: [{ label: 'Pendapatan', data: @js($values) }],
+                },
+                options: {
+                    maintainAspectRatio: false, // ikuti tinggi div pembungkusnya
+                    scales: { y: { ticks: { callback: (value) => 'Rp ' + value.toLocaleString('id-ID') } } },
+                },
+            });
+        </script>
+    @endpush
+</x-layout>
+```
+
+<Explain title="Cara kerja grafiknya">
+
+- `<canvas>`: tempat grafik digambar.
+- `labels`: tulisan di bawah batang. `data`: tinggi batangnya.
+- `@js($labels)`: mengubah data PHP jadi data JavaScript.
+- `type`: `bar` batang, `line` garis, `pie` dan `doughnut` lingkaran.
+
+Chart.js diambil dari internet lewat CDN. Kalau tesnya tanpa internet, pasang dengan `npm install chart.js`.
+
+</Explain>
+
+`<x-layout>` harus punya `@stack('scripts')`, seperti di kartu [Blade](/laravel/blade).
+
+## Ingat
+
+- Tanggal tanpa penjualan tidak muncul di grafik. Untuk 12 bulan lengkap, lihat kartu [Laporan](/laravel/report-query).
+- `whereDate` lebih aman daripada `whereBetween` untuk kolom yang punya jam, karena tanggal terakhir ikut penuh.
+- Grafik kosong? Lihat Console di browser, biasanya `@stack('scripts')` belum ada.

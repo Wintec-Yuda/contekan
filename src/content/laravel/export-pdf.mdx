@@ -103,6 +103,19 @@ Tambahkan `?download=1` untuk langsung mengunduh.
 </html>
 ```
 
+<Explain title="Kenapa CSS-nya ditulis di dalam?">
+
+Pembuat PDF tidak membuka halaman seperti browser, jadi file CSS dari luar sering tidak terbaca.
+
+- `@page { margin: 1.5cm; }`: jarak tepi kertas.
+- `border-collapse: collapse`: garis tabel tidak dobel.
+- `$loop->iteration`: nomor urut mulai dari 1.
+- Ganti halaman: `<div style="page-break-after: always"></div>`.
+
+Tidak punya logo? Hapus baris `<img>`, karena file yang tidak ada bisa membuat PDF gagal.
+
+</Explain>
+
 ## Ingat
 
 - CSS-nya terbatas: tidak ada flex, grid, atau Tailwind. Pakai tabel dan CSS di dalam view-nya.
